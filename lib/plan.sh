@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Preflight y plan de solo lectura. Requiere common, modules, state y links.
 # No ejecuta instaladores ni herramientas encontradas en PATH.
+source "$DOTFILES_ROOT/lib/git-config.sh"
 
 dotfiles_plan_note() {
     local level="$1"
@@ -184,6 +185,7 @@ dotfiles_providers_preflight() {
 # refrescarlos al instalar. Los bloqueos comprobables si impiden aplicar.
 dotfiles_apply_preflight() {
     dotfiles_paths_preflight
+    dotfiles_git_config_preflight
     dotfiles_plan_reset 0
     dotfiles_providers_preflight
     (( DOTFILES_PLAN_BLOCKS == 0 )) || die "Preflight: resuelve los bloqueos indicados antes de instalar."
@@ -229,22 +231,33 @@ dotfiles_plan_paths() {
     dotfiles_plan_note INFO "XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}"
     dotfiles_plan_note INFO "XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}"
     dotfiles_plan_note INFO "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-no definido}"
-    for i in "${!DOTFILES_LINK_DESTINATIONS[@]}"; do
-        destination="${DOTFILES_LINK_DESTINATIONS[i]}"
-        source="${DOTFILES_LINK_SOURCES[i]}"
-        if dotfiles_link_matches "$source" "$destination"; then
-            dotfiles_plan_note OK "Enlace correcto: $destination"
-        elif [[ -e "$destination" || -L "$destination" ]]; then
-            dotfiles_plan_note PREVISTO "Destino preexistente: $destination -> $source (respaldo previsto por links.sh)"
-        else
-            dotfiles_plan_note PREVISTO "Enlace ausente: $destination -> $source"
-        fi
-    done
     if dotfiles_plan_validate dotfiles_paths_preflight; then
         dotfiles_plan_note OK "Destinos de enlaces y estado: validacion previa satisfecha"
     fi
+    if message="$(
+        dotfiles_links_validate_paths
+        for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
+            destination="${DOTFILES_LINK_EFFECTIVE[i]}"
+            source="${DOTFILES_LINK_SOURCES[i]}"
+            dotfiles_link_classify "$source" "$destination"
+            log "Destino $destination: $DOTFILES_LINK_CLASS${DOTFILES_LINK_RECORD:+; respaldo $DOTFILES_LINK_RECORD}"
+        done
+        dotfiles_backups_report
+        dotfiles_links_unindexed_report
+    )"; then
+        printf '%s\n' "$message"
+    else
+        dotfiles_plan_note BLOQUEO "No se pudo inspeccionar el indice o los destinos."
+    fi
+    if [[ -n "$DOTFILES_PLAN_HEAD" ]]; then
+        if message="$(dotfiles_links_validate_paths && dotfiles_git_config_preflight 1)"; then
+            printf '%s\n' "$message"
+        else
+            dotfiles_plan_note BLOQUEO "Configuracion global Git incompatible; revisa el error anterior."
+        fi
+    fi
     # Inventario superficial de destinos de instaladores no gestionados por
-    # manifest.sh. C3/C4 resolveran la propiedad y el reemplazo de artefactos.
+    # manifest.sh. El reemplazo de artefactos permanece fuera de C3.
     for destination in "${ZSH:-$HOME/.oh-my-zsh}" \
         "${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}/plugins" \
         "$HOME/.local/kitty.app" "$HOME/.local/share/applications/kitty.desktop" \
@@ -255,7 +268,7 @@ dotfiles_plan_paths() {
         if [[ -e "$destination" || -L "$destination" ]]; then
             dotfiles_plan_note INFO "Destino auxiliar preexistente: $destination (propiedad logica no demostrada)"
             if ! message="$(dotfiles_path_owner "$destination" 2>&1)"; then
-                dotfiles_plan_note AVISO "$message (posible reemplazo por el instalador existente; C3/C4 pendientes)"
+                dotfiles_plan_note AVISO "$message (posible reemplazo por el instalador existente; C4 pendiente)"
             fi
         else
             dotfiles_plan_note INFO "Destino auxiliar ausente: $destination"

@@ -63,10 +63,12 @@ basicas del bootstrap; como usuario normal requieren sudo disponible.
 `--change-shell` comprueba chsh antes de escribir estado, sin ejecutarlo en el
 preflight. La instalacion real de paquetes puede solicitar privilegios despues.
 
-`link` solo exige las utilidades de rutas, enlaces y respaldos que utiliza.
+`link` solo exige las utilidades de rutas, enlaces y respaldos que utiliza,
+incluido flock para compartir el bloqueo de C3, GNU tar y sha256sum.
 No requiere Git, APT, Pacman, sudo ni una arquitectura de los binarios core.
-Conserva la validacion de todos los destinos, los respaldos y la recuperacion
-por destino de `lib/links.sh`.
+Conserva la validacion de todos los destinos y los respaldos hermanos.
+C3 registra los objetos afectados en el indice local, sin crear install.state.
+Ver [propiedad y recuperacion](RECOVERY.md).
 
 El preflight no requiere Neovim, Zsh, curl, GCC, Python, Node ni simuladores:
 su instalacion corresponde a los modulos. Tampoco valida conectividad,
@@ -136,10 +138,14 @@ el propietario de un destino a reemplazar y su tipo. Se comprueban HOME,
 XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME y XDG_CACHE_HOME (rutas
 absolutas/ancestros utilizables), y el estado/lock existentes. El inventario
 auxiliar no prueba la propiedad logica ni la integridad de otros artefactos;
-sus reemplazos y respaldos siguen pendientes de C3/C4. Plan no recorre el
+sus reemplazos y respaldos siguen pendientes de C4. Plan no recorre el
 contenido de proyectos, no crea pruebas de escritura y no adquiere un lock;
 no garantiza que el sistema permanezca igual entre plan e install. La
-validacion completa de un candidato remoto antes de FF pertenece a C3.
+validacion de un candidato remoto antes de FF se realiza en update con un
+archivo aislado y preflight, segun el contrato de C3 en
+[propiedad y recuperacion](RECOVERY.md). Plan no consulta remotamente ese
+candidato. Informa el indice, conflictos de propiedad y claves globales Git
+sin adquirir bloqueo ni modificar el estado.
 
 ### Noble y compatibilidad ABI
 

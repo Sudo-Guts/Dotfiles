@@ -25,6 +25,18 @@ if ! dotfiles_links_check; then
 fi
 source "$DOTFILES_ROOT/lib/state.sh"
 dotfiles_state_load
+dotfiles_backups_report
+if ! dotfiles_backups_pending; then
+    pending "Hay objetos con recuperacion pendiente; inspecciona dotfiles backups."
+fi
+if [[ -d "$DOTFILES_STATE_DIR/backups" ]]; then
+    if ! (dotfiles_links_preflight); then pending "Conflicto de propiedad o recuperacion de enlaces."; fi
+    if ! (
+        source "$DOTFILES_ROOT/lib/git-config.sh"
+        dotfiles_links_validate_paths
+        dotfiles_git_config_preflight
+    ); then pending "Configuracion global Git en conflicto; revisa los respaldos."; fi
+fi
 source "$DOTFILES_ROOT/lib/modules.sh"
 dotfiles_modules_select
 for module in "${DOTFILES_SELECTED_MODULES[@]}"; do

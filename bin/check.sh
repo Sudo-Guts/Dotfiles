@@ -24,6 +24,7 @@ python3 "$repo/tests/platform.py"
 python3 "$repo/tests/packages.py"
 python3 "$repo/tests/pacman.py"
 python3 "$repo/tests/install.py"
+python3 "$repo/tests/recovery.py"
 
 if command -v zsh >/dev/null; then
     while IFS= read -r -d '' file; do zsh -n "$file"; done \

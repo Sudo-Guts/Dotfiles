@@ -161,17 +161,23 @@ class InstallationTests(unittest.TestCase):
     def check_update_from_upstream(self):
         repo = self.repository()
         self.install(repo, "--with-apache", "--with-riscv")
+        previous = self.state()["applied_commit"]
         expected = self.advance_fixture_upstream(repo, "upstream")
         self.module_log.unlink()
         self.invoke(["bash", str(repo / "bin/dotfiles"), "update"])
         self.assertEqual(self.state()["applied_commit"], expected)
         self.assertEqual(self.state()["pending_commit"], "")
         self.assertTrue({"apache", "riscv", "hdl", "python"}.issubset(self.module_log.read_text().splitlines()))
+        record = self.revision_records()[-1]
+        self.assertEqual((record["before"], record["previous"], record["after"], record["status"]),
+                         (previous, previous, expected, "completed"))
 
-    def advance_fixture_upstream(self, repo, branch):
+    def advance_fixture_upstream(self, repo, branch, change=None):
         # Solo se crean ramas/commits en este repositorio temporal.
         self.git(repo, "switch", "--quiet", "-c", branch)
         (repo / "README.fixture").write_text(f"nueva revision {branch}\n")
+        if change is not None:
+            change(repo)
         self.git(repo, "add", ".")
         self.git(repo, "commit", "--quiet", "-m", "new revision")
         expected = self.git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -179,6 +185,110 @@ class InstallationTests(unittest.TestCase):
         self.git(repo, "config", "branch.main.remote", ".")
         self.git(repo, "config", "branch.main.merge", f"refs/heads/{branch}")
         return expected
+
+    def revision_records(self):
+        index = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/backups"
+        result = []
+        for folder in sorted(index.glob("[0-9]*")):
+            row = dict(line.split("=", 1) for line in (folder / "meta").read_text().splitlines())
+            if row["kind"] == "revision":
+                row.update(id=folder.name, status=(folder / "status").read_text().strip())
+                result.append(row)
+        return result
+
+    def test_update_preserves_local_ahead_and_rejects_divergence(self):
+        repo = self.repository()
+        self.install(repo)
+        original = self.git(repo, "rev-parse", "HEAD").stdout.strip()
+        self.git(repo, "branch", "upstream")
+        self.git(repo, "config", "branch.main.remote", ".")
+        self.git(repo, "config", "branch.main.merge", "refs/heads/upstream")
+        (repo / "local.fixture").write_text("commit local que se conserva\n")
+        self.git(repo, "add", ".")
+        self.git(repo, "commit", "-qm", "local")
+        ahead = self.git(repo, "rev-parse", "HEAD").stdout.strip()
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update"])
+        self.assertIn("se conservan los commits locales", result.stdout)
+        self.assertEqual(self.state()["applied_commit"], ahead)
+        self.assertEqual(self.git(repo, "rev-parse", "HEAD").stdout.strip(), ahead)
+        self.assertEqual(self.revision_records(), [])
+        self.git(repo, "switch", "--quiet", "upstream")
+        self.assertEqual(self.git(repo, "rev-parse", "HEAD").stdout.strip(), original)
+        (repo / "remote.fixture").write_text("divergencia\n")
+        self.git(repo, "add", ".")
+        self.git(repo, "commit", "-qm", "remote")
+        self.git(repo, "switch", "--quiet", "main")
+        before = self.state()
+        self.module_log.unlink()
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update"], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("divergieron", result.stderr)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(self.git(repo, "rev-parse", "HEAD").stdout.strip(), ahead)
+        self.assertEqual(self.revision_records(), [])
+        self.assertFalse(self.module_log.exists())
+
+    def test_update_validates_candidate_before_fast_forward(self):
+        repo = self.repository()
+        self.install(repo)
+        original = self.git(repo, "rev-parse", "HEAD").stdout.strip()
+        before = self.state()
+        # El candidato tiene sintaxis valida pero un grafo incompatible.
+        def invalid_manifest(candidate):
+            manifest = candidate / "setup/modules.conf"
+            manifest.write_text(manifest.read_text().replace("cpp|core|base|", "cpp|core|no-existe|"))
+        expected = self.advance_fixture_upstream(repo, "incompatible", invalid_manifest)
+        self.module_log.unlink()
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update"], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(f"Validando revision candidata {expected}", result.stdout)
+        self.assertIn("fuera de orden", result.stderr)
+        self.assertEqual(self.git(repo, "rev-parse", "HEAD").stdout.strip(), original)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(self.revision_records(), [])
+        self.assertFalse(self.module_log.exists())
+
+    def test_update_journal_before_merge_and_incomplete_retry(self):
+        repo = self.repository()
+        self.install(repo, "--with-avr")
+        old = self.state()["applied_commit"]
+        target = self.advance_fixture_upstream(repo, "next")
+        # Comprobar el orden real: el sustituto de merge observa el journal
+        # y state antes de fallar, sin tocar el worktree ni referencias.
+        self.executable("git", f'''
+for arg in "$@"; do
+    if [[ "$arg" == merge && "${{TEST_FAIL_MERGE:-0}}" == 1 ]]; then
+        grep -Fxq "applied_commit={old}" "$XDG_STATE_HOME/dotfiles/install.state"
+        grep -Fxq "pending_commit={target}" "$XDG_STATE_HOME/dotfiles/install.state"
+        grep -Flx "after={target}" "$XDG_STATE_HOME"/dotfiles/backups/*/meta >/dev/null
+        printf 'merge observado antes de avanzar\\n' >&2
+        exit 97
+    fi
+done
+exec "{GIT}" "$@"
+''')
+        self.module_log.unlink()
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update"], check=False, TEST_FAIL_MERGE="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("merge observado antes de avanzar", result.stderr)
+        self.assertEqual(self.git(repo, "rev-parse", "HEAD").stdout.strip(), old)
+        self.assertEqual(self.state()["applied_commit"], old)
+        self.assertEqual(self.state()["pending_commit"], target)
+        self.assertEqual(self.revision_records()[-1]["status"], "prepared")
+        self.assertFalse(self.module_log.exists())
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update"], check=False, TEST_FAIL_MODULE="hdl")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git(repo, "rev-parse", "HEAD").stdout.strip(), target)
+        self.assertEqual(self.state()["applied_commit"], old)
+        self.assertEqual(self.state()["pending_commit"], target)
+        self.assertEqual(len(self.revision_records()), 1)
+        self.assertEqual(self.revision_records()[0]["status"], "advanced")
+        # Reintento sobre la revision ya avanzada. Sin reset ni desinstalacion.
+        self.install(repo)
+        self.assertEqual(self.state()["applied_commit"], target)
+        self.assertEqual(self.state()["pending_commit"], "")
+        self.assertEqual(self.state()["avr"], "1")
+        self.assertEqual(self.revision_records()[0]["status"], "completed")
 
     def test_manifest_rejects_dependency_out_of_order(self):
         repo = self.repository()
@@ -249,7 +359,7 @@ esac
         self.executable("git", f'exec "{GIT}" "$@"\n')
         for name in ("bash", "dirname", "basename", "realpath", "stat", "readlink", "flock",
                      "mktemp", "mkdir", "cp", "mv", "ln", "rmdir", "rm", "find", "grep",
-                     "sed", "sort", "head", "tar", "cat", "awk"):
+                     "sed", "sort", "head", "tar", "cat", "awk", "date", "sha256sum"):
             if not (self.bin / name).exists():
                 (self.bin / name).symlink_to(shutil.which(name))
         # No hay acceso al gsettings, gnome-shell ni bus grafico del host.

@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 # Estado de instalación: datos validados, nunca código ejecutado con source.
 
-dotfiles_state_load() {
-    local state_root="${XDG_STATE_HOME:-$HOME/.local/state}" key value schema=""
-    local -A seen=()
+dotfiles_state_paths() {
+    local state_root="${XDG_STATE_HOME:-$HOME/.local/state}" lexical root
     [[ "$state_root" == /* ]] || die "XDG_STATE_HOME debe ser una ruta absoluta."
+    [[ ! "$state_root" =~ [[:cntrl:]] ]] || die "XDG_STATE_HOME invalido."
+    lexical="$(realpath -ms -- "$state_root/dotfiles")" || die "Ruta de estado invalida."
     DOTFILES_STATE_DIR="$(realpath -m -- "$state_root/dotfiles")" || die "Ruta de estado invalida."
-    [[ "$DOTFILES_STATE_DIR" != "$DOTFILES_ROOT" && "$DOTFILES_STATE_DIR" != "$DOTFILES_ROOT/"* &&
-       "$DOTFILES_ROOT" != "$DOTFILES_STATE_DIR/"* ]] || die "El estado debe quedar fuera del repositorio."
+    [[ "$lexical" == "$DOTFILES_STATE_DIR" && "$DOTFILES_STATE_DIR" != / ]] ||
+        die "Ruta de estado con padres simbolicos o protegidos."
+    for root in "$DOTFILES_ROOT" "${DOTFILES_VALIDATE_LIVE_ROOT:-$DOTFILES_ROOT}"; do
+        [[ "$DOTFILES_STATE_DIR" != "$root" && "$DOTFILES_STATE_DIR" != "$root/"* &&
+           "$root" != "$DOTFILES_STATE_DIR/"* ]] || die "El estado debe quedar fuera del repositorio."
+    done
+    [[ ! -e "$DOTFILES_STATE_DIR" || ( -d "$DOTFILES_STATE_DIR" && -O "$DOTFILES_STATE_DIR" ) ]] ||
+        die "Directorio de estado invalido o de otro propietario."
     DOTFILES_STATE_FILE="$DOTFILES_STATE_DIR/install.state"
     [[ ! -L "$DOTFILES_STATE_FILE" && ( ! -e "$DOTFILES_STATE_FILE" || -f "$DOTFILES_STATE_FILE" ) ]] || die "Archivo de estado inválido."
+}
+
+dotfiles_state_load() {
+    local key value schema=""
+    local -A seen=()
+    dotfiles_state_paths
     DOTFILES_APPLIED_COMMIT=""
     DOTFILES_PENDING_COMMIT=""
     DOTFILES_WITH_RISCV=0
@@ -79,19 +92,23 @@ dotfiles_state_gnome_summary() {
 }
 
 dotfiles_state_lock() {
+    local mode="${1:-load}" old_umask
     require_command flock
-    mkdir -p -- "$DOTFILES_STATE_DIR"
+    dotfiles_state_paths
+    (umask 077; mkdir -p -- "$DOTFILES_STATE_DIR")
     [[ ! -L "$DOTFILES_STATE_DIR/install.lock" &&
-       ( ! -e "$DOTFILES_STATE_DIR/install.lock" || -f "$DOTFILES_STATE_DIR/install.lock" ) ]] || die "Archivo de bloqueo inválido."
-    # El descriptor se conserva cuando update reinicia el comando actualizado.
-    if [[ "${DOTFILES_UPDATE_REPO:-}" == "$DOTFILES_ROOT" &&
-          "$(readlink -- "/proc/$$/fd/9" 2>/dev/null || true)" == "$DOTFILES_STATE_DIR/install.lock" ]]; then
+       ( ! -e "$DOTFILES_STATE_DIR/install.lock" || ( -f "$DOTFILES_STATE_DIR/install.lock" && -O "$DOTFILES_STATE_DIR/install.lock" ) ) ]] || die "Archivo de bloqueo inválido."
+    # El descriptor se conserva al reiniciar update y en sus modulos hijos.
+    if [[ "$(readlink -- "/proc/$$/fd/9" 2>/dev/null || true)" == "$DOTFILES_STATE_DIR/install.lock" ]]; then
         flock -n 9 || die "Otra instalación está en curso."
     else
+        old_umask="$(umask)"
+        umask 077
         exec 9>>"$DOTFILES_STATE_DIR/install.lock"
+        umask "$old_umask"
         flock -n 9 || die "Otra instalación o actualización está en curso."
     fi
-    dotfiles_state_load
+    if [[ "$mode" == load ]]; then dotfiles_state_load; fi
 }
 
 dotfiles_state_write() {
@@ -112,7 +129,7 @@ dotfiles_state_write() {
 # bloqueos opcionales, fsmonitor y fetch implicito de clones parciales.
 dotfiles_git_read() {
     GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1 command git -c core.fsmonitor=false \
-        -C "$DOTFILES_ROOT" "$@"
+        -C "${DOTFILES_VALIDATE_LIVE_ROOT:-$DOTFILES_ROOT}" "$@"
 }
 
 # Git 2.43 (Noble) no reconoce GIT_NO_LAZY_FETCH. En un clon parcial,

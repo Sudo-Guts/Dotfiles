@@ -88,6 +88,13 @@ bash bin/dotfiles install
 
 Abre una terminal nueva al terminar. Si el instalador reemplaza una configuración existente, guarda una copia de respaldo junto al archivo original. No ejecuta una actualización general del sistema.
 
+Desde C3 los respaldos de enlaces y claves Git se indexan antes de los
+cambios. Consulta `dotfiles backups` para localizar un registro y
+`dotfiles restore <id> --dry-run` para comprobar una recuperacion sin
+escribir. La restauracion explicita solo actua sobre el objeto solicitado;
+no sobrescribe cambios posteriores en conflicto. Consulta
+[propiedad y recuperacion](setup/RECOVERY.md).
+
 La preparación de Neovim usa cachés temporales para evitar bloqueos de Tree-sitter
 dejados por una ejecución interrumpida. Las elimina al terminar o fallar;
 plugins, herramientas y parsers permanecen en sus rutas de datos habituales.
@@ -236,6 +243,8 @@ rama divergente o a otro historial y conserva los componentes opcionales.
 | `dotfiles check` | Comprobar sintaxis y regresiones aisladas |
 | `dotfiles check --nvim` | Validar plugins, parsers, LSP, formato, atajos y terminal con las herramientas instaladas |
 | `dotfiles link` | Aplicar los enlaces de configuración |
+| `dotfiles backups [id]` | Consultar el indice o un respaldo de C3 |
+| `dotfiles restore <id> [--dry-run]` | Recuperar un objeto o inspeccionar sin escribir |
 
 ### Diagnóstico y mantenimiento de Neovim
 

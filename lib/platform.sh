@@ -126,7 +126,7 @@ dotfiles_platform_report() {
 # No ejecuta gestores, no solicita privilegios ni cambia el entorno del host.
 dotfiles_platform_requirements() {
     local operation="$1" prerequisite
-    local -a prerequisites=(realpath dirname basename mkdir mktemp mv ln readlink rmdir stat)
+    local -a prerequisites=(realpath dirname basename mkdir mktemp mv ln readlink rmdir stat flock cat date tar sha256sum find)
     DOTFILES_PLATFORM_BLOCKERS=()
     case "$operation" in
         install|update|link|plan) ;;

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 
-# Requiere DOTFILES_ROOT y las funciones log/die de lib/common.sh.
-# Los únicos destinos permitidos son los declarados en el manifiesto.
+# Unico manifiesto de enlaces. El indice registra propiedad logica y
+# conserva los respaldos hermanos existentes, sin seguir su contenido.
 source "${DOTFILES_ROOT:?}/setup/manifest.sh"
+source "$DOTFILES_ROOT/lib/backups.sh"
 
-# Validacion sin crear padres. Si el directorio no existe, comprobar el
-# primer ancestro existente (incluye padres que son archivos o enlaces rotos).
 dotfiles_path_writable_dir() {
     local directory="$1"
     while [[ ! -e "$directory" && ! -L "$directory" ]]; do
@@ -23,128 +22,283 @@ dotfiles_path_owner() {
         die "Propietario incompatible: $destination (UID $owner, se esperaba $EUID); revisa el destino con Workstation."
 }
 
-dotfiles_links_preflight() {
-    local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
-    local home_real config_real repo_real
-    local src dst dst_parent src_real dst_real other
-    local i j count="${#DOTFILES_LINK_SOURCES[@]}"
-    local -a real_sources=() real_destinations=()
-
-    [[ "$HOME" == /* && "$config_dir" == /* ]] ||
-        die "HOME y XDG_CONFIG_HOME deben ser rutas absolutas."
-
-    home_real="$(realpath -m -- "$HOME")" || die "HOME inválido."
-    config_real="$(realpath -m -- "$config_dir")" || die "XDG_CONFIG_HOME inválido."
-    repo_real="$(realpath -e -- "$DOTFILES_ROOT")" || die "Repositorio inexistente."
-
-    [[ "$home_real" != / && "$config_real" != / ]] || die "Rutas de usuario inválidas."
-    (( count > 0 && count == ${#DOTFILES_LINK_DESTINATIONS[@]} &&
-        count == ${#DOTFILES_LINK_NAMES[@]} )) || die "Manifiesto de enlaces incompleto."
-
-    # Validar TODOS los enlaces antes de modificar cualquiera.
-    for i in "${!DOTFILES_LINK_SOURCES[@]}"; do
-        src="${DOTFILES_LINK_SOURCES[i]}"
-        dst="${DOTFILES_LINK_DESTINATIONS[i]}"
-
-        [[ "$src" == /* && "$dst" == /* ]] || die "Enlace con ruta relativa: $dst"
-        src_real="$(realpath -e -- "$src")" || die "Origen inexistente: $src"
-
-        # Resolver los padres, pero no seguir el enlace que vamos a sustituir.
-        dst_parent="$(realpath -m -- "$(dirname -- "$dst")")" || die "Destino inválido: $dst"
-        dst_real="$dst_parent/$(basename -- "$dst")"
-        [[ "$dst_parent" != / ]] || dst_real="/$(basename -- "$dst")"
-
-        if [[ "$dst_real" == / || "$dst_real" == "$home_real" ||
-              "$dst_real" == "$repo_real" || "$repo_real" == "$dst_real/"* ||
-              "$dst_real" == "$repo_real/"* ]]; then
-            die "Destino protegido: $dst"
-        fi
-
-        real_sources+=("$src_real")
-        real_destinations+=("$dst_real")
-    done
-
-    for i in "${!real_destinations[@]}"; do
-        dst_real="${real_destinations[i]}"
-        for src_real in "${real_sources[@]}"; do
-            [[ "$src_real" != "$dst_real" && "$src_real" != "$dst_real/"* ]] ||
-                die "El destino contiene un origen gestionado: ${DOTFILES_LINK_DESTINATIONS[i]}"
-        done
-        for j in "${!real_destinations[@]}"; do
-            [[ "$i" != "$j" ]] || continue
-            other="${real_destinations[j]}"
-            [[ "$dst_real" != "$other" && "$dst_real" != "$other/"* ]] ||
-                die "Destinos de enlaces superpuestos: ${DOTFILES_LINK_DESTINATIONS[i]}"
-        done
-        dst="${DOTFILES_LINK_DESTINATIONS[i]}"
-        if ! dotfiles_link_matches "${DOTFILES_LINK_SOURCES[i]}" "$dst"; then
-            dotfiles_path_writable_dir "$(dirname -- "$dst")"
-            dotfiles_path_owner "$dst"
-            [[ ! -e "$dst" || -L "$dst" || -f "$dst" || -d "$dst" ]] ||
-                die "Tipo de destino de enlace no soportado: $dst"
+# Canonicalizar sin seguir el ultimo componente ni padres simbolicos. HOME
+# y XDG_CONFIG_HOME son los limites explicitamente declarados por el usuario.
+dotfiles_checked_destination() {
+    local path="$1" parent lexical destination root home config
+    [[ "$path" == /* && ! "$path" =~ [[:cntrl:]] ]] || die "Ruta de destino invalida: $path"
+    home="$(realpath -ms -- "$HOME")" || die "HOME invalido."
+    config="$(realpath -ms -- "${XDG_CONFIG_HOME:-$HOME/.config}")" || die "XDG_CONFIG_HOME invalido."
+    [[ "$HOME" == /* && "${XDG_CONFIG_HOME:-$HOME/.config}" == /* &&
+       "$home" != / && "$config" != / ]] || die "HOME y XDG_CONFIG_HOME invalidos."
+    lexical="$(realpath -ms -- "$(dirname -- "$path")")" || die "Padre invalido: $path"
+    parent="$(realpath -m -- "$(dirname -- "$path")")" || die "Padre inaccesible: $path"
+    [[ "$lexical" == "$parent" ]] || die "Padre simbolico inesperado: $path"
+    destination="$(realpath -ms -- "$path")" || die "Ruta de destino invalida: $path"
+    [[ "$destination" == "$home/"* || "$destination" == "$config/"* ]] ||
+        die "Destino fuera de HOME/XDG_CONFIG_HOME: $path"
+    for root in "$home" "$config" "$DOTFILES_ROOT" "${DOTFILES_VALIDATE_LIVE_ROOT:-$DOTFILES_ROOT}" "$DOTFILES_STATE_DIR"; do
+        if [[ "$destination" == "$root" || "$root" == "$destination/"* ]]; then
+            die "Destino protegido: $path"
         fi
     done
+    for root in "$DOTFILES_ROOT" "${DOTFILES_VALIDATE_LIVE_ROOT:-$DOTFILES_ROOT}" "$DOTFILES_STATE_DIR"; do
+        [[ "$destination" != "$root/"* ]] || die "Destino protegido: $path"
+    done
+    printf '%s\n' "$destination"
+}
+
+# Durante la validacion de una revision candidata verificar su origen en el
+# archivo extraido, pero comparar los enlaces contra el arbol vivo.
+dotfiles_link_source() {
+    local source
+    source="$(realpath -e -- "$1")" || die "Origen inexistente: $1"
+    [[ "$source" == "$DOTFILES_ROOT/"* ]] || die "Origen fuera del repositorio: $1"
+    printf '%s%s\n' "${DOTFILES_VALIDATE_LIVE_ROOT:-$DOTFILES_ROOT}" "${source#"$DOTFILES_ROOT"}"
 }
 
 dotfiles_link_matches() {
     local src="$1" dst="$2" source_real target_real
-
     [[ -L "$dst" ]] || return 1
-    source_real="$(realpath -e -- "$src" 2>/dev/null)" || return 1
+    source_real="$(dotfiles_link_source "$src" 2>/dev/null)" || return 1
     target_real="$(readlink -f -- "$dst" 2>/dev/null)" || return 1
     [[ "$target_real" == "$source_real" ]]
 }
 
-dotfiles_links_apply() {
-    local i src dst backup
-
-    dotfiles_links_preflight
-
+# Comprobaciones de estructura para todas las operaciones, incluida restore.
+dotfiles_links_validate_paths() {
+    local i j src dst other count="${#DOTFILES_LINK_SOURCES[@]}" check_sources="${1:-1}"
+    DOTFILES_LINK_EFFECTIVE=()
+    (( count > 0 && count == ${#DOTFILES_LINK_DESTINATIONS[@]} &&
+        count == ${#DOTFILES_LINK_NAMES[@]} )) || die "Manifiesto de enlaces incompleto."
     for i in "${!DOTFILES_LINK_SOURCES[@]}"; do
-        src="${DOTFILES_LINK_SOURCES[i]}"
-        dst="${DOTFILES_LINK_DESTINATIONS[i]}"
-        backup=""
-
-        if dotfiles_link_matches "$src" "$dst"; then
-            log "Enlace correcto: $dst"
-            continue
+        # plan y doctor consultan en subshells condicionales: no depender
+        # de errexit para propagar errores de las sustituciones de comando.
+        dst="$(dotfiles_checked_destination "${DOTFILES_LINK_DESTINATIONS[i]}")" ||
+            die "Destino de enlace incompatible: ${DOTFILES_LINK_DESTINATIONS[i]}"
+        if [[ "$check_sources" == 1 ]]; then
+            src="$(dotfiles_link_source "${DOTFILES_LINK_SOURCES[i]}")" ||
+                die "Origen de enlace incompatible: ${DOTFILES_LINK_SOURCES[i]}"
+            [[ "$src" != "$dst" && "$src" != "$dst/"* ]] || die "El destino contiene un origen gestionado: $dst"
         fi
+        for j in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
+            other="${DOTFILES_LINK_EFFECTIVE[j]}"
+            [[ "$dst" != "$other" && "$dst" != "$other/"* && "$other" != "$dst/"* ]] ||
+                die "Destinos de enlaces superpuestos: $dst"
+        done
+        DOTFILES_LINK_EFFECTIVE+=("$dst")
+    done
+}
 
+dotfiles_link_classify() {
+    local src="$1" dst="$2" fingerprint kind current_record=""
+    kind="$(dotfiles_object_type "$dst")" || die "Tipo de destino de enlace no soportado: $dst"
+    DOTFILES_LINK_CLASS="$kind"
+    DOTFILES_LINK_RECORD=""
+    if dotfiles_backup_find link "$dst"; then
+        current_record="$DOTFILES_BACKUP_ID"
+        DOTFILES_LINK_RECORD="$current_record"
+        if [[ "$DOTFILES_BACKUP_STATUS" != applied ]]; then
+            DOTFILES_LINK_CLASS=pendiente
+            return 0
+        fi
+        if [[ "$kind" != absent ]]; then
+            if [[ "$kind" != symlink ]] ||
+               ! fingerprint="$(dotfiles_object_fingerprint "$dst")" ||
+               [[ "$fingerprint" != "${DOTFILES_BACKUP[after]}" ]]; then
+                DOTFILES_LINK_CLASS=conflicto
+            elif dotfiles_link_matches "$src" "$dst"; then
+                DOTFILES_LINK_CLASS=administrado
+            else
+                DOTFILES_LINK_CLASS=actualizar
+            fi
+            return 0
+        fi
+        DOTFILES_LINK_CLASS=ausente-antes-administrado
+        return 0
+    fi
+    if dotfiles_link_matches "$src" "$dst"; then
+        DOTFILES_LINK_CLASS=compatible-sin-indice
+    elif [[ "$kind" == symlink ]]; then
+        if [[ -e "$dst" ]]; then DOTFILES_LINK_CLASS=enlace-ajeno
+        else DOTFILES_LINK_CLASS=enlace-roto; fi
+    fi
+}
+
+dotfiles_links_preflight() {
+    local i dst
+    dotfiles_links_validate_paths
+    dotfiles_backups_require_ready
+    for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
+        dst="${DOTFILES_LINK_EFFECTIVE[i]}"
+        dotfiles_path_owner "$dst"
+        dotfiles_link_classify "${DOTFILES_LINK_SOURCES[i]}" "$dst"
+        case "$DOTFILES_LINK_CLASS" in
+            conflicto) die "Destino modificado despues de instalar: $dst (respaldo $DOTFILES_LINK_RECORD). Inspecciona y conserva el cambio antes de recuperar." ;;
+            pendiente) die "Destino con recuperacion pendiente: $dst (respaldo $DOTFILES_LINK_RECORD)." ;;
+            administrado|compatible-sin-indice) ;;
+            *) dotfiles_path_writable_dir "$(dirname -- "$dst")" ;;
+        esac
+    done
+}
+
+# Los respaldos anteriores a C3 conservan su ubicacion. Una preparacion que
+# fallo antes de publicar el indice tambien puede dejar un directorio
+# privado. No atribuirles propiedad ni restaurarlos por heuristica.
+dotfiles_links_unindexed_report() {
+    local ids id dst directory
+    local -A indexed=()
+    dotfiles_links_validate_paths 0
+    ids="$(dotfiles_backup_ids)" || die "No se pudo leer el indice de respaldos."
+    while IFS= read -r id; do
+        [[ -n "$id" ]] || continue
+        dotfiles_backup_load "$id"
+        if [[ "${DOTFILES_BACKUP[kind]}" == link ]]; then indexed["${DOTFILES_BACKUP[backup]}"]=1; fi
+    done <<< "$ids"
+    for dst in "${DOTFILES_LINK_EFFECTIVE[@]}"; do
+        for directory in "$dst".backup.??????; do
+            [[ -d "$directory" && ! -L "$directory" ]] || continue
+            if [[ ! ${indexed[$directory/original]+yes} ]]; then
+                log "Respaldo hermano sin indice: $directory (anterior a C3 o preparacion interrumpida; no se restaura automaticamente)."
+            fi
+        done
+    done
+}
+
+# El respaldo debe ser hermano del destino y privado; nunca seguir una ruta
+# arbitraria leida del indice.
+dotfiles_link_backup_path() {
+    local dst="$1" backup="$2" directory suffix
+    directory="$(dirname -- "$backup")"
+    suffix="${directory#"$dst".backup.}"
+    [[ "$backup" == "$directory/original" && "$directory" == "$dst".backup.* &&
+       "$suffix" =~ ^[a-zA-Z0-9]{6}$ ]] || die "Ruta de respaldo fuera del contrato: $backup"
+    [[ "$(realpath -m -- "$directory")" == "$directory" &&
+       -d "$directory" && ! -L "$directory" && -O "$directory" &&
+       "$(stat -c %a -- "$directory")" == 700 ]] ||
+        die "Directorio de respaldo invalido: $directory"
+}
+
+# mv -n puede devolver 0 aunque no mueva nada. Exigir desaparicion de la
+# fuente y verificar la huella en el destino; no reemplazar un objeto nuevo.
+dotfiles_move_object() {
+    local from="$1" to="$2" expected="$3" actual parent
+    for parent in "$(dirname -- "$from")" "$(dirname -- "$to")"; do
+        [[ "$(realpath -m -- "$parent")" == "$(realpath -ms -- "$parent")" ]] || return 1
+    done
+    actual="$(dotfiles_object_fingerprint "$from")" || return 1
+    [[ "$actual" == "$expected" && ! -e "$to" && ! -L "$to" ]] || return 1
+    mv -nT -- "$from" "$to" || return 1
+    [[ ! -e "$from" && ! -L "$from" ]] || return 1
+    [[ "$(dotfiles_object_fingerprint "$to")" == "$expected" ]]
+}
+
+dotfiles_link_restore() {
+    local id="$1" dry="$2" dst backup before after status object found=0 i
+    local current saved displaced old
+    dotfiles_backup_load "$id"
+    dst="${DOTFILES_BACKUP[destination]}"
+    backup="${DOTFILES_BACKUP[backup]}"
+    before="${DOTFILES_BACKUP[before]}"
+    after="${DOTFILES_BACKUP[after]}"
+    object="${DOTFILES_BACKUP[object]}"
+    status="$DOTFILES_BACKUP_STATUS"
+    [[ "${DOTFILES_BACKUP[kind]}" == link && "$status" != restored ]] ||
+        die "El respaldo $id no corresponde a un enlace recuperable."
+    dotfiles_links_validate_paths 0
+    for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
+        if [[ "${DOTFILES_LINK_EFFECTIVE[i]}" == "$dst" && "${DOTFILES_LINK_NAMES[i]}" == "$object" ]]; then found=1; fi
+    done
+    (( found )) || die "El destino del respaldo $id ya no pertenece al manifiesto efectivo."
+    dotfiles_backup_find link "$dst" && [[ "$DOTFILES_BACKUP_ID" == "$id" ]] ||
+        die "El respaldo $id no es el ultimo registro activo de ese destino."
+    dotfiles_link_backup_path "$dst" "$backup"
+    dotfiles_path_writable_dir "$(dirname -- "$dst")"
+    dotfiles_path_owner "$dst"
+    displaced="$(dirname -- "$backup")/replaced"
+    current="$(dotfiles_object_fingerprint "$dst")" || die "No se pudo verificar el destino $dst."
+    saved="$(dotfiles_object_fingerprint "$backup")" || die "No se pudo verificar $backup."
+    old="$(dotfiles_object_fingerprint "$displaced")" || die "No se pudo verificar $displaced."
+    # Antes del primer mv, o despues de restaurar y antes de marcar el indice.
+    if [[ "$status" != applied && "$current" == "$before" && "$saved" == absent ]]; then
+        log "Respaldo $id: el objeto anterior ya esta en $dst; solo cerrar recuperacion."
+        if [[ "$dry" == 0 ]]; then dotfiles_backup_status "$id" restored; fi
+        return 0
+    fi
+    [[ "$saved" == "$before" ]] || die "Respaldo alterado o ausente: $backup (id $id)."
+    if [[ "$current" == "$after" && "$old" == absent ]]; then
+        log "Restauracion $id: conservar enlace actual en $displaced."
+    elif [[ "$current" == absent && "$status" != applied &&
+            ( "$old" == absent || "$old" == "$after" ) ]]; then
+        log "Restauracion $id: destino ausente durante una operacion incompleta."
+    else
+        die "Conflicto de restauracion $id: el destino cambio despues de la operacion; no se sobrescribe."
+    fi
+    log "Restauracion $id: $dst <- $backup (tipo anterior: ${DOTFILES_BACKUP[type]})."
+    [[ "$dry" == 1 ]] && return 0
+    dotfiles_backup_status "$id" restoring
+    if [[ "$current" == "$after" ]]; then
+        dotfiles_move_object "$dst" "$displaced" "$after" ||
+            die "No se pudo conservar el enlace actual; recuperacion pendiente $id."
+    fi
+    if [[ "$before" != absent ]]; then
+        dotfiles_move_object "$backup" "$dst" "$before" ||
+            die "No se pudo restaurar $dst; respaldo conservado en $backup (id $id)."
+    else
+        [[ ! -e "$dst" && ! -L "$dst" ]] || die "Aparecio un objeto en $dst; recuperacion pendiente $id."
+    fi
+    dotfiles_backup_status "$id" restored
+    log "Restaurado: $dst (respaldo $id)."
+}
+
+dotfiles_links_apply() {
+    local i src dst directory backup before after kind id
+    dotfiles_links_preflight
+    for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
+        dst="${DOTFILES_LINK_EFFECTIVE[i]}"
+        src="$(dotfiles_link_source "${DOTFILES_LINK_SOURCES[i]}")"
+        dotfiles_link_classify "${DOTFILES_LINK_SOURCES[i]}" "$dst"
+        case "$DOTFILES_LINK_CLASS" in
+            administrado|compatible-sin-indice) log "Enlace correcto: $dst ($DOTFILES_LINK_CLASS)"; continue ;;
+            conflicto|pendiente) die "Destino en conflicto o pendiente: $dst" ;;
+        esac
+        dotfiles_checked_destination "$dst" >/dev/null
+        dotfiles_path_owner "$dst"
+        dotfiles_path_writable_dir "$(dirname -- "$dst")"
+        kind="$(dotfiles_object_type "$dst")" || die "Tipo de destino invalido: $dst"
+        before="$(dotfiles_object_fingerprint "$dst")" || die "No se pudo verificar el objeto anterior: $dst"
         mkdir -p -- "$(dirname -- "$dst")" || die "No se puede crear el padre de $dst"
-
-        if [[ -e "$dst" || -L "$dst" ]]; then
-            # El respaldo queda junto al destino, en el mismo sistema de archivos.
-            # mv conserva también enlaces rotos sin seguir sus destinos.
-            backup="$(mktemp -d -- "$dst.backup.XXXXXX")" || die "No se puede respaldar $dst"
-            if ! mv -T -- "$dst" "$backup/original"; then
-                rmdir -- "$backup" || true
-                die "No se pudo respaldar $dst; se conserva el destino anterior."
-            fi
-            log "Respaldo: $dst → $backup/original"
+        directory="$(umask 077; mktemp -d -- "$dst.backup.XXXXXX")" || die "No se puede preparar el respaldo de $dst"
+        backup="$directory/original"
+        # Crear primero el enlace privado: su identidad queda registrada antes
+        # de mover el original. Un fallo de ln deja el destino intacto.
+        if ! ln -sT -- "$src" "$directory/next"; then
+            rmdir -- "$directory" || true
+            die "No se pudo preparar el enlace: $dst; se conserva el original."
         fi
-
-        # ln no reemplaza un destino que aparezca mientras hacemos el cambio.
-        if ! ln -sT -- "$src" "$dst"; then
-            if [[ -n "$backup" ]]; then
-                if mv -nT -- "$backup/original" "$dst" &&
-                   [[ ! -e "$backup/original" && ! -L "$backup/original" ]]; then
-                    rmdir -- "$backup" || true
-                    log "Destino anterior restaurado: $dst"
-                else
-                    log "El contenido anterior sigue en: $backup/original"
-                fi
-            fi
-            die "No se pudo crear el enlace: $dst"
+        after="$(dotfiles_object_fingerprint "$directory/next")" || die "No se pudo verificar el enlace preparado: $dst"
+        dotfiles_backup_begin link "${DOTFILES_LINK_NAMES[i]}" "$dst" "$backup" "$kind" "$before" "$after" "$src"
+        id="$DOTFILES_BACKUP_ID"
+        log "Destino $DOTFILES_LINK_CLASS: $dst; respaldo $id previsto en $backup."
+        if [[ "$kind" != absent ]] && ! dotfiles_move_object "$dst" "$backup" "$before"; then
+            die "No se pudo respaldar $dst; revisa respaldo $id antes de reintentar."
         fi
-
-        log "Enlace creado: $dst → $src"
+        if ! dotfiles_move_object "$directory/next" "$dst" "$after"; then
+            # Restaurar solo si sigue ausente y el respaldo coincide. Ante
+            # un cambio concurrente, no tocarlo y conservar la evidencia.
+            if [[ ! -e "$dst" && ! -L "$dst" ]]; then
+                (dotfiles_link_restore "$id" 0) || true
+            fi
+            die "No se pudo crear el enlace: $dst; inspecciona respaldo $id."
+        fi
+        dotfiles_backup_status "$id" applied
+        log "Enlace creado: $dst → $src (respaldo $id)"
     done
 }
 
 dotfiles_links_check() {
     local i src dst
     DOTFILES_LINK_FAILURES=0
-
     for i in "${!DOTFILES_LINK_SOURCES[@]}"; do
         src="${DOTFILES_LINK_SOURCES[i]}"
         dst="${DOTFILES_LINK_DESTINATIONS[i]}"
@@ -155,6 +309,5 @@ dotfiles_links_check() {
             DOTFILES_LINK_FAILURES=$((DOTFILES_LINK_FAILURES + 1))
         fi
     done
-
     (( DOTFILES_LINK_FAILURES == 0 ))
 }

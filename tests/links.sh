@@ -25,7 +25,7 @@ fail() {
 }
 
 run_link() {
-    env HOME="$1" XDG_CONFIG_HOME="$2" DOTFILES_ALLOW_ROOT=1 bash "$fixture_repo/bin/dotfiles" link
+    env HOME="$1" XDG_CONFIG_HOME="$2" XDG_STATE_HOME="$1/.state" DOTFILES_ALLOW_ROOT=1 bash "$fixture_repo/bin/dotfiles" link
 }
 
 backup_for() {
@@ -97,7 +97,7 @@ cat > "$work/fail-bin/ln" <<'MOCK'
 exit 1
 MOCK
 chmod +x "$work/fail-bin/ln"
-if env HOME="$rollback_home" XDG_CONFIG_HOME="$rollback_home/.config" DOTFILES_ALLOW_ROOT=1 PATH="$work/fail-bin:$PATH" bash "$fixture_repo/bin/dotfiles" link > "$work/rollback.log" 2>&1; then
+if env HOME="$rollback_home" XDG_CONFIG_HOME="$rollback_home/.config" XDG_STATE_HOME="$rollback_home/.state" DOTFILES_ALLOW_ROOT=1 PATH="$work/fail-bin:$PATH" bash "$fixture_repo/bin/dotfiles" link > "$work/rollback.log" 2>&1; then
     fail 'Se ignoró el fallo de ln'
 fi
 [[ ! -L "$rollback_home/.zshrc" ]] || fail 'No se restauró el archivo anterior'

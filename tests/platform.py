@@ -161,7 +161,7 @@ fi'''
 
     def limited_path(self, excluded):
         directory = Path(tempfile.mkdtemp(prefix="limited-bin-", dir=self.base))
-        commands = ("bash", "dirname", "basename", "realpath", "uname", "apt-get", "dpkg-query", "git", "flock", "mktemp", "mkdir", "cp", "mv", "ln", "readlink", "rmdir", "rm", "find", "grep", "sed", "sort", "head", "tar", "sudo", "chsh", "stat")
+        commands = ("bash", "dirname", "basename", "realpath", "uname", "apt-get", "dpkg-query", "git", "flock", "mktemp", "mkdir", "cp", "mv", "ln", "readlink", "rmdir", "rm", "find", "grep", "sed", "sort", "head", "tar", "sudo", "chsh", "stat", "cat", "date", "sha256sum")
         for command in commands:
             if command not in excluded:
                 target = shutil.which(command, path=self.env["PATH"])
@@ -334,7 +334,7 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         self.release.write_text("ID=arch\n")
         repo = self.repository()
         self.executable("uname", "printf 'riscv64\\n'\n")
-        path = self.limited_path({"apt-get", "dpkg-query", "pacman", "git", "flock", "sudo"})
+        path = self.limited_path({"apt-get", "dpkg-query", "pacman", "git", "sudo"})
         result = self.invoke([BASH, str(repo / "bin/dotfiles"), "link"], PATH=path)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         home = Path(self.env["HOME"])
@@ -346,7 +346,9 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         result = self.invoke([BASH, str(repo / "bin/dotfiles"), "link"], PATH=path)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.snapshot(), before)
-        self.assertFalse(Path(self.env["XDG_STATE_HOME"]).exists())
+        # C3 comparte bloqueo/indice tambien para link, sin instalar Core.
+        self.assertFalse((Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state").exists())
+        self.assertTrue((Path(self.env["XDG_STATE_HOME"]) / "dotfiles/backups").is_dir())
 
     def test_unknown_platform_keeps_help_static_check_and_diagnostics(self):
         self.release.write_text("ID=unknown\n")
@@ -400,14 +402,19 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
     fi
     case "$5" in
         rev-parse|symbolic-ref|status|cat-file|merge-base) exec "$TEST_REAL_GIT" "$@" ;;
-        config) if [[ "$6" == --get || "$6" == --get-regexp ]]; then exec "$TEST_REAL_GIT" "$@"; fi ;;
+        config)
+            if [[ "$6" == --get || "$6" == --get-regexp ||
+                  ( "$6" == --file && "$8" == --no-includes && "$9" == --null && "${10:-}" == --get-regexp ) ||
+                  ( "$6" == --null && "$7" == --show-scope && "$8" == --show-origin && "$9" == --get-all ) ]]; then
+                exec "$TEST_REAL_GIT" "$@"
+            fi ;;
     esac
 fi
 printf "git %s\\n" "$*" > "$TEST_COMMAND_LOG"
 exit 97
 ''')
         for command in ("bash", "python3", "dirname", "basename", "realpath", "stat", "readlink",
-                        "grep", "sed", "sort", "head", "find", "tar", "cat"):
+                        "grep", "sed", "sort", "head", "find", "tar", "cat", "date", "sha256sum"):
             (self.bin / command).symlink_to(shutil.which(command))
         self.env["PATH"] = str(self.bin)
         return repo

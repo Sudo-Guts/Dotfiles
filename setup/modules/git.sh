@@ -1,125 +1,27 @@
 #!/usr/bin/env bash
 
-# ============================================================
-# Git Configuration
-# ============================================================
-#
-# GUTS Dotfiles
-#
-# Instala y configura:
-#
-#   - Git
-#   - GitHub CLI
-#
-# La configuración aplicada afecta únicamente al comportamiento
-# general de Git.
-#
-# No modifica:
-#
-#   - user.name
-#   - user.email
-#   - credenciales
-#   - autenticación de GitHub CLI
-#
-# ============================================================
-
-
-# ============================================================
-# Shared Library
-# ============================================================
+# GUTS Dotfiles: Git y GitHub CLI, configuracion global selectiva.
+# Los valores objetivo se declaran en lib/git-config.sh. El indice conserva
+# solo las claves gestionadas, nunca identidades ni credenciales.
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/common.sh"
+source "$DOTFILES_ROOT/lib/state.sh"
+source "$DOTFILES_ROOT/lib/links.sh"
+source "$DOTFILES_ROOT/lib/git-config.sh"
 
-
-# ============================================================
-# Installation
-# ============================================================
+dotfiles_state_paths
+dotfiles_links_validate_paths
+dotfiles_git_config_preflight
+dotfiles_state_lock paths
+dotfiles_backups_require_ready
+export DOTFILES_OPERATION="${DOTFILES_OPERATION:-install}"
+if [[ -z "${DOTFILES_OPERATION_COMMIT:-}" && -e "$DOTFILES_ROOT/.git" ]]; then
+    DOTFILES_OPERATION_COMMIT="$(dotfiles_git_read rev-parse --verify HEAD 2>/dev/null || true)"
+    export DOTFILES_OPERATION_COMMIT
+fi
 
 apt_install_module git
-
-
-# ============================================================
-# Git Configuration
-# ============================================================
-
-log "Configurando Git..."
-
-
-# ------------------------------------------------------------
-# Push
-# ------------------------------------------------------------
-
-# Al hacer push por primera vez en una rama nueva:
-#
-#   git push
-#
-# configura automáticamente su upstream.
-
-command git config --global \
-    push.autoSetupRemote true
-
-
-# ------------------------------------------------------------
-# Fetch
-# ------------------------------------------------------------
-
-# Elimina referencias locales a ramas remotas que ya no existen.
-
-command git config --global \
-    fetch.prune true
-
-
-# ------------------------------------------------------------
-# Pull
-# ------------------------------------------------------------
-
-# Mantiene un historial lineal al actualizar una rama.
-
-command git config --global \
-    pull.rebase true
-
-
-# ------------------------------------------------------------
-# Conflict Resolution
-# ------------------------------------------------------------
-
-# Recuerda resoluciones de conflictos anteriores y puede
-# reutilizarlas cuando aparece el mismo conflicto.
-
-command git config --global \
-    rerere.enabled true
-
-
-# ------------------------------------------------------------
-# Interface
-# ------------------------------------------------------------
-
-command git config --global \
-    color.ui auto
-
-command git config --global \
-    column.ui auto
-
-
-# ------------------------------------------------------------
-# Sorting
-# ------------------------------------------------------------
-
-# Ramas ordenadas por último commit, más recientes primero.
-
-command git config --global \
-    branch.sort -committerdate
-
-
-# Tags ordenados como versiones.
-
-command git config --global \
-    tag.sort version:refname
-
-
-# ============================================================
-# Done
-# ============================================================
+dotfiles_git_config_apply
 
 log "Git configurado."
 log "Identidad, credenciales y autenticación permanecen sin cambios."

@@ -55,6 +55,10 @@ expect_rejection 'Migración en update' update --migrate-state
 expect_rejection 'Argumentos de doctor' doctor --with-avr
 expect_rejection 'Argumentos de link' link --with-avr
 expect_rejection 'Desktop todavia no implementado' desktop apply
+expect_rejection 'Respaldo sin identificador' restore
+expect_rejection 'Ruta arbitraria no es un identificador' restore ../outside --dry-run
+expect_rejection 'Opcion de restauracion desconocida' restore 000000000001 --force
+expect_rejection 'Demasiados argumentos de backups' backups a b
 expect_rejection 'Comando desconocido' comando-desconocido
 
 printf 'CLI: ayuda, opciones existentes y rechazo de argumentos inválidos verificados.\n'
