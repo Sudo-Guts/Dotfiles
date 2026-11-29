@@ -24,6 +24,8 @@ class InstallationTests(unittest.TestCase):
         for key in ("DOTFILES_APT_STAMP", "DOTFILES_APT_PACKAGES", "DOTFILES_NVIM_MODULES", "DOTFILES_UPDATE_REPO", "DOTFILES_UPDATE_APPLY_COMMIT"):
             self.env.pop(key, None)
         self.env.update(HOME=str(self.base / "home with spaces"), XDG_CONFIG_HOME=str(self.base / "config"), XDG_STATE_HOME=str(self.base / "state"), XDG_DATA_HOME=str(self.base / "data"), XDG_CACHE_HOME=str(self.base / "cache"), XDG_CURRENT_DESKTOP="XFCE", DOTFILES_ALLOW_ROOT="1", DOTFILES_UPDATE="0", PATH=f"{self.bin}:{os.environ['PATH']}")
+        # Preflight exige el HOME real de un usuario antes de instalar.
+        Path(self.env["HOME"]).mkdir()
         self.module_log = self.base / "modules.log"
         self.env["TEST_MODULE_LOG"] = str(self.module_log)
         self.release = self.base / "os-release"
@@ -31,6 +33,7 @@ class InstallationTests(unittest.TestCase):
         self.executable("apt-get", "exit 97\n")
         self.executable("dpkg-query", "exit 97\n")
         self.executable("sudo", "exit 97\n")
+        self.executable("gsettings", "exit 97\n")
 
     def invoke(self, command, check=True, **environment):
         result = subprocess.run(command, cwd=ROOT, env=self.env | environment, text=True, capture_output=True)

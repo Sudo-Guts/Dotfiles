@@ -9,13 +9,14 @@ usage() {
     cat <<'HELP'
 Uso: dotfiles <comando> [opciones]
 
+  plan      Planifica install y valida requisitos de solo lectura.
   install   Instala lo que falta y aplica los enlaces gestionados.
   update    Sincroniza el upstream y actualiza los componentes seleccionados.
   link      Solo respalda y enlaza las configuraciones y este comando.
   doctor    Comprueba enlaces y herramientas instaladas.
   check     Comprueba sintaxis y ShellCheck; --nvim añade plugins y parsers.
 
-Opciones de install y update:
+Opciones de install, update y plan:
   --with-avr       AVR-GCC, AVR-LibC, Binutils AVR y AVRDUDE.
   --with-riscv     Toolchain bare-metal, GDB multiarch y QEMU.
   --with-docker    Docker, sin cambiar los grupos del usuario.
@@ -26,6 +27,8 @@ Opciones de install y update:
   --migrate-state  Solo install: respalda el estado de otra revisión o historial
                    y conserva los componentes opcionales elegidos.
 
+plan acepta las opciones de install, pero no aplica cambios, solicita sudo,
+actualiza índices ni consulta el remoto. Los candidatos son locales.
 La instalación base incluye C/C++, Python, Verilog/SystemVerilog y VHDL.
 En sesiones GNOME configura Ctrl+T para Kitty de forma automática.
 Serie se instala por defecto para explorar el grafo Git con glpick.
@@ -46,7 +49,7 @@ case "$command_name" in
     doctor) (( $# == 0 )) || die "doctor no admite opciones."; exec bash "$DOTFILES_ROOT/bin/doctor.sh" ;;
     check) exec bash "$DOTFILES_ROOT/bin/check.sh" "$@" ;;
     link) (( $# == 0 )) || die "link no admite opciones." ;;
-    install|update)
+    install|update|plan)
         source "$DOTFILES_ROOT/lib/modules.sh"
         for arg in "$@"; do
             case "$arg" in
@@ -57,10 +60,10 @@ case "$command_name" in
                     [[ "$module" =~ ^[a-z]+$ && "${DOTFILES_MODULE_KIND[$module]:-}" == optional ]] || die "Opción desconocida: $arg"
                     requested_modules+=("$module") ;;
                 --change-shell)
-                    [[ "$command_name" == install ]] || die "--change-shell solo se usa con install."
+                    [[ "$command_name" != update ]] || die "--change-shell solo se usa con install."
                     change_shell=1 ;;
                 --migrate-state)
-                    [[ "$command_name" == install ]] || die "--migrate-state solo se usa con install."
+                    [[ "$command_name" != update ]] || die "--migrate-state solo se usa con install."
                     migrate_state=1 ;;
                 --help|-h) usage; exit 0 ;;
                 *) die "Opción desconocida: $arg" ;;
@@ -69,6 +72,15 @@ case "$command_name" in
         ;;
     *) die "Comando desconocido: $command_name. Usa dotfiles help." ;;
 esac
+
+if [[ "$command_name" == plan ]]; then
+    source "$DOTFILES_ROOT/lib/state.sh"
+    source "$DOTFILES_ROOT/lib/links.sh"
+    source "$DOTFILES_ROOT/lib/plan.sh"
+    dotfiles_plan "$migrate_state" "$change_shell" "${requested_modules[@]}"
+    if (( DOTFILES_PLAN_BLOCKS )); then exit 1; fi
+    exit 0
+fi
 
 if (( EUID == 0 )) && [[ "${DOTFILES_ALLOW_ROOT:-0}" != 1 ]]; then
     die "Ejecuta dotfiles como usuario normal, sin sudo."
@@ -90,7 +102,26 @@ fi
 
 require_command git
 source "$DOTFILES_ROOT/lib/state.sh"
+source "$DOTFILES_ROOT/lib/plan.sh"
 dotfiles_state_load
+# Validar la revision y los destinos antes de crear el bloqueo o sincronizar.
+head="$(dotfiles_git_head)"
+dotfiles_git_clean
+if [[ "$command_name" == update ]]; then
+    export DOTFILES_UPDATE=1
+    if [[ -z "${DOTFILES_UPDATE_APPLY_COMMIT:-}" ]]; then
+        dotfiles_git_read symbolic-ref --quiet --short HEAD >/dev/null ||
+            die "Update requiere una rama, no un HEAD separado."
+        dotfiles_git_read rev-parse --verify '@{upstream}' >/dev/null 2>&1 ||
+            die "Update requiere un upstream resoluble localmente."
+    fi
+else
+    export DOTFILES_UPDATE=0
+    if (( ! migrate_state )); then dotfiles_state_guard "$head"; fi
+fi
+dotfiles_modules_request "${requested_modules[@]}"
+dotfiles_apply_preflight
+
 dotfiles_state_lock
 head="$(dotfiles_git_head)"
 if [[ "$command_name" == update && -z "${DOTFILES_UPDATE_APPLY_COMMIT:-}" ]]; then
@@ -104,16 +135,10 @@ else
     export DOTFILES_UPDATE=0
 fi
 dotfiles_git_clean
+dotfiles_paths_preflight
 if (( migrate_state )); then dotfiles_state_migrate "$head"; fi
 dotfiles_state_guard "$head"
-for module in "${requested_modules[@]}"; do
-    printf -v "DOTFILES_WITH_${module^^}" '%s' 1
-done
-if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]]; then
-    # shellcheck disable=SC2034 # lib/state.sh conserva la selección histórica.
-    DOTFILES_WITH_GNOME=1
-fi
-dotfiles_modules_select
+dotfiles_modules_request "${requested_modules[@]}"
 DOTFILES_PENDING_COMMIT="$head"
 dotfiles_state_write
 

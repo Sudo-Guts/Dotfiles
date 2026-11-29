@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Deteccion y preflight aislados, sin paquetes, red ni cambios del host."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -13,6 +14,74 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BASH = shutil.which("bash")
 GIT = shutil.which("git")
+
+# Gestores y git de plan son sustitutos con lista cerrada de consultas. Una
+# operacion mutante deja un marcador y falla; las consultas no escriben.
+PLAN_PACKAGES = """#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+name = Path(sys.argv[0]).name
+args = sys.argv[1:]
+db = json.loads(Path(os.environ["TEST_PLAN_DB"]).read_text())
+installed = db.get("installed", {})
+candidates = db.get("candidates", {})
+owners = db.get("owners", {})
+family = os.environ["TEST_PLAN_FAMILY"]
+def reject():
+    Path(os.environ["TEST_COMMAND_LOG"]).write_text(name + " " + " ".join(args))
+    sys.exit(97)
+if name in ("dpkg-query", "apt-cache") and family != "apt":
+    reject()
+if name == "pacman" and family != "pacman":
+    reject()
+if name == "dpkg-query":
+    if len(args) == 4 and args[:3] == ["-W", "-f=${Status}\\\\t${Version}\\\\n", "--"]:
+        package = args[3]
+        if db.get("query_error"):
+            sys.exit(2)
+        if package not in installed:
+            sys.exit(1)
+        print("install ok installed\\t" + installed[package])
+    elif len(args) == 3 and args[:2] == ["-S", "--"]:
+        if args[2] not in owners:
+            sys.exit(1)
+        print(owners[args[2]] + ": " + args[2])
+    else:
+        reject()
+elif name == "apt-cache":
+    if args[:6] != ["-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "policy", "--"]:
+        reject()
+    if db.get("index_error"):
+        sys.exit(2)
+    for p in args[6:]:
+        if p in installed or p in candidates:
+            print(f"{p}:\\n  Installed: {installed.get(p, '(none)')}\\n  Candidate: {candidates.get(p, '(none)')}")
+elif name == "pacman":
+    if len(args) != 3 or args[1] != "--":
+        reject()
+    p = args[2]
+    if args[0] == "-T":
+        if p not in installed and p not in db.get("provides", []):
+            print(p)
+            sys.exit(127)
+    elif args[0] == "-Q":
+        if p not in installed:
+            sys.exit(1)
+        print(p, installed[p])
+    elif args[0] == "-Si":
+        if p not in candidates:
+            sys.exit(1)
+        print("Name            : " + p)
+        print("Version         : " + candidates[p])
+    elif args[0] == "-Qoq":
+        if p not in owners:
+            sys.exit(1)
+        print(owners[p])
+    else:
+        reject()
+else:
+    reject()
+"""
 
 
 class PlatformTests(unittest.TestCase):
@@ -65,7 +134,7 @@ fi'''
         platform = repo / "lib/platform.sh"
         platform.write_text(platform.read_text().replace("/etc/os-release", str(self.release)).replace("/usr/lib/os-release", str(self.fallback)))
         for arguments in (("init", "--quiet", "--template=", "-b", "dev"), ("add", "."), ("commit", "--quiet", "-m", "fixture")):
-            result = self.invoke([GIT, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-C", str(repo), *arguments])
+            result = self.invoke([GIT, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-C", str(repo), *arguments])
             self.assertEqual(result.returncode, 0, result.stderr)
         return repo
 
@@ -92,7 +161,7 @@ fi'''
 
     def limited_path(self, excluded):
         directory = Path(tempfile.mkdtemp(prefix="limited-bin-", dir=self.base))
-        commands = ("bash", "dirname", "basename", "realpath", "uname", "apt-get", "dpkg-query", "git", "flock", "mktemp", "mkdir", "cp", "mv", "ln", "readlink", "rmdir", "rm", "find", "grep", "sed", "sort", "head", "tar", "sudo", "chsh")
+        commands = ("bash", "dirname", "basename", "realpath", "uname", "apt-get", "dpkg-query", "git", "flock", "mktemp", "mkdir", "cp", "mv", "ln", "readlink", "rmdir", "rm", "find", "grep", "sed", "sort", "head", "tar", "sudo", "chsh", "stat")
         for command in commands:
             if command not in excluded:
                 target = shutil.which(command, path=self.env["PATH"])
@@ -297,6 +366,228 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         self.assertIn("solo se ejecuta el diagnostico", result.stdout)
         self.assertIn("pendientes", result.stdout)
         self.assertEqual(self.snapshot(), before)
+
+
+
+    def plan_fixture(self, identifier="ubuntu", version="24.04", codename="noble", glibc="2.39"):
+        self.release.write_text(f"ID={identifier}\nVERSION_ID={version}\nVERSION_CODENAME={codename}\n")
+        repo = self.repository()
+        for key, value in (("branch.dev.remote", "."), ("branch.dev.merge", "refs/heads/dev")):
+            result = self.invoke([GIT, "-C", str(repo), "config", key, value])
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.env.update(TEST_COMMAND_LOG=str(self.base / "forbidden.log"),
+                        TEST_REAL_GIT=GIT, TEST_PLAN_DB=str(self.base / "plan.json"),
+                        TEST_PLAN_FAMILY="pacman" if identifier == "arch" else "apt",
+                        TEST_PLAN_GLIBC=glibc, TEST_PLAN_ARCH="x86_64")
+        self.plan_db(candidates={"neovim": "0.9.5-6ubuntu2", "kitty": "0.32.2-1ubuntu0.4",
+                                 "tree-sitter-cli": "0.20.8-5", "nodejs": "18.19.1+dfsg-6ubuntu5",
+                                 "ghdl": "4.1.0+dfsg-0ubuntu2.1", "gtkwave": "3.3.116-1",
+                                 "gcc": "13.2.0-1", "git": "1:2.43.0-1"})
+        for name in ("apt-get", "sudo", "curl", "wget", "chsh", "ln", "mv", "cp",
+                     "flock", "mkdir", "mktemp", "rm", "rmdir", "touch", "gsettings", "systemctl"):
+            self.executable(name, 'printf "%s\\n" "${0##*/} $*" > "$TEST_COMMAND_LOG"\nexit 97\n')
+        for name in ("apt-cache", "dpkg-query", "pacman"):
+            path = self.bin / name
+            path.write_text(PLAN_PACKAGES)
+            path.chmod(0o755)
+        self.executable("uname", 'printf "%s\\n" "$TEST_PLAN_ARCH"\n')
+        self.executable("getconf", '[[ "$*" == GNU_LIBC_VERSION ]]\nprintf "glibc %s\\n" "$TEST_PLAN_GLIBC"\n')
+        self.executable("git", '''if [[ "${GIT_OPTIONAL_LOCKS:-}" == 0 && "${GIT_NO_LAZY_FETCH:-}" == 1 &&
+      "$1" == -c && "$2" == core.fsmonitor=false && "$3" == -C ]]; then
+    case "$5" in
+        rev-parse|symbolic-ref|status|cat-file|merge-base) exec "$TEST_REAL_GIT" "$@" ;;
+        config) if [[ "$6" == --get ]]; then exec "$TEST_REAL_GIT" "$@"; fi ;;
+    esac
+fi
+printf "git %s\\n" "$*" > "$TEST_COMMAND_LOG"
+exit 97
+''')
+        for command in ("bash", "python3", "dirname", "basename", "realpath", "stat", "readlink",
+                        "grep", "sed", "sort", "head", "find", "tar", "cat"):
+            (self.bin / command).symlink_to(shutil.which(command))
+        self.env["PATH"] = str(self.bin)
+        return repo
+
+    def plan_db(self, **values):
+        Path(self.env["TEST_PLAN_DB"]).write_text(json.dumps(values))
+
+    def plan_run(self, repo, *options, expected=0, operation="plan", **environment):
+        before = self.snapshot()
+        result = self.invoke([BASH, str(repo / "bin/dotfiles"), operation, *options], **environment)
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        self.assertEqual(self.snapshot(), before, "Plan/preflight cambio un archivo o referencia")
+        self.assertFalse(Path(self.env["TEST_COMMAND_LOG"]).exists(), "Se ejecuto un comando mutante")
+        return result.stdout + result.stderr
+
+    def test_plan_noble_providers_and_selection_without_side_effects(self):
+        repo = self.plan_fixture()
+        output = self.plan_run(repo, "--with-avr", "--with-ssh", "--with-gnome",
+                               "--change-shell", XDG_CURRENT_DESKTOP="ubuntu:GNOME")
+        for value in ("ID=ubuntu", "Codename: noble", "Rama: dev", "Upstream local: dev",
+                      "Opcionales solicitados: avr ssh", "Selecciones persistentes: ninguna",
+                      "Paquete ghdl: no registrado como instalado/satisfecho; candidato local=4.1.0",
+                      "proveedor nativo incompatible (0.9.5-6ubuntu2",
+                      "proveedor nativo incompatible (0.32.2-1ubuntu0.4",
+                      "proveedor nativo incompatible (0.20.8-5", "GLIBC_2.39",
+                      "glibc detectada: 2.39", "Cambio de shell solicitado", "0 bloqueos."):
+            self.assertIn(value, output)
+        selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line)
+        for name in ("cpp", "python", "hdl", "gnome", "avr", "ssh", "nvim-tools"):
+            self.assertIn(name, selected.split())
+
+    def test_plan_bookworm_blocks_incompatible_required_artifact_before_writes(self):
+        repo = self.plan_fixture("debian", "12", "bookworm", "2.36")
+        output = self.plan_run(repo, expected=1)
+        self.assertIn("treesitter-cli: artefacto incompatible con glibc 2.36 (requiere 2.39)", output)
+        for operation in ("install", "update"):
+            self.assertIn("artefacto incompatible", self.plan_run(repo, expected=1, operation=operation))
+
+    def test_plan_trixie_and_arm64_do_not_inherit_bookworm_block(self):
+        repo = self.plan_fixture("debian", "13", "trixie", "2.41")
+        output = self.plan_run(repo)
+        self.assertIn("Codename: trixie", output)
+        self.assertNotIn("artefacto incompatible", output)
+        self.release.write_text("ID=debian\nVERSION_ID=12\nVERSION_CODENAME=bookworm\n")
+        output = self.plan_run(repo, TEST_PLAN_ARCH="aarch64", TEST_PLAN_GLIBC="2.36")
+        self.assertIn("tree-sitter-cli-linux-arm64.zip", output)
+        self.assertNotIn("GLIBC_2.39", output)
+
+    def test_plan_arch_reports_pending_providers_and_native_candidates(self):
+        repo = self.plan_fixture("arch", "", "", "2.42")
+        self.plan_db(installed={"git": "2.50.0-1"}, candidates={"gtkwave": "3.3.116-2"}, provides=["xz"])
+        output = self.plan_run(repo, "--with-riscv", "--with-docker", expected=1)
+        for value in ("familia=pacman", "GHDL es obligatorio", "hdl: proveedor pendiente",
+                      "riscv: proveedor pendiente", "docker: proveedor pendiente",
+                      "Paquete git: instalado/satisfecho 2.50.0-1",
+                      "Paquete xz: instalado/satisfecho por proveedor", "candidato local=3.3.116-2"):
+            self.assertIn(value, output)
+        self.assertIn("GHDL es obligatorio", self.plan_run(repo, operation="install", expected=1))
+        (self.bin / "pacman").unlink()
+        self.assertIn("falta el requisito minimo pacman", self.plan_run(repo, expected=1))
+
+    def test_plan_architecture_and_missing_managers(self):
+        repo = self.plan_fixture()
+        output = self.plan_run(repo, expected=1, TEST_PLAN_ARCH="riscv64")
+        self.assertIn("Arquitectura no contemplada", output)
+        self.assertIn("sin artefacto declarado para riscv64", output)
+        for binary in ("apt-get", "dpkg-query"):
+            (self.bin / binary).unlink()
+            self.assertIn(f"falta el requisito minimo {binary}", self.plan_run(repo, expected=1))
+
+    def test_plan_unknown_local_indices_and_query_error_remain_unknown(self):
+        repo = self.plan_fixture()
+        self.plan_db(index_error=True, query_error=True)
+        output = self.plan_run(repo)
+        self.assertIn("Paquete ghdl: estado de instalacion desconocido; candidato desconocido en indices locales", output)
+        self.assertIn("no se afirma que no exista", output)
+        self.plan_db(candidates={"ghdl": "(none)"})
+        self.assertIn("sin candidato local (policy informa none)", self.plan_run(repo))
+        (self.bin / "apt-cache").unlink()
+        self.assertIn("candidato desconocido en indices locales", self.plan_run(repo))
+
+    def test_plan_uses_native_version_metadata_but_never_executes_binary(self):
+        repo = self.plan_fixture("debian", "12", "bookworm", "2.36")
+        self.executable("tree-sitter", 'printf "binary executed\\n" > "$TEST_COMMAND_LOG"\nexit 97\n')
+        path = str(self.bin / "tree-sitter")
+        for version, expected in (("0.20.8-5", 1), ("0.27.0-1", 0)):
+            with self.subTest(version=version):
+                self.plan_db(installed={"tree-sitter-cli": version}, owners={path: "tree-sitter-cli"})
+                output = self.plan_run(repo, expected=expected)
+                self.assertIn(f"version de paquete asociada={version}", output)
+                if expected == 0:
+                    self.assertIn("version de paquete compatible", output)
+        self.plan_db()
+        output = self.plan_run(repo)
+        self.assertIn("ejecutable existente con version desconocida", output)
+        self.assertIn("artefacto incompatible", output)
+
+    def test_plan_rejects_known_incompatible_node_and_invalid_target_version(self):
+        repo = self.plan_fixture()
+        self.executable("node", 'printf "binary executed\\n" > "$TEST_COMMAND_LOG"\nexit 97\n')
+        self.plan_db(installed={"nodejs": "12.22.0-1"}, owners={str(self.bin / "node"): "nodejs"})
+        self.assertIn("Node 12.22.0 no cumple", self.plan_run(repo, expected=1))
+        self.assertIn("Node 12.22.0 no cumple", self.plan_run(repo, expected=1, operation="install"))
+        self.plan_db()
+        self.assertIn("objetivo upstream v0.25.0 no cumple", self.plan_run(repo, expected=1, TREE_SITTER_VERSION="v0.25.0"))
+
+    def test_plan_preserves_all_historical_state_formats_and_migration(self):
+        repo = self.plan_fixture()
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
+        state.parent.mkdir(parents=True)
+        for schema in range(1, 5):
+            with self.subTest(schema=schema):
+                text = f"schema={schema}\napplied_commit=\npending_commit=\nriscv=1\ndocker=0\ngnome=1\n"
+                if schema >= 2:
+                    text += "apache=1\nssh=0\n"
+                if schema >= 3:
+                    text += "avr=1\n"
+                if schema >= 4:
+                    text += "stm32=1\n"
+                state.write_text(text)
+                output = self.plan_run(repo, "--with-ssh")
+                self.assertIn("Selecciones persistentes: riscv gnome", output)
+                selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
+                self.assertIn("riscv", selected)
+                self.assertIn("ssh", selected)
+                self.assertNotIn("gnome", selected)
+                self.assertNotIn("stm32", selected)
+                self.assertEqual("avr" in selected, schema >= 3)
+                self.assertEqual("apache" in selected, schema >= 2)
+        state.write_text(text.replace("applied_commit=\n", "applied_commit=" + "a"*40 + "\n"))
+        self.assertIn("falta historial Git", self.plan_run(repo, expected=1))
+        self.assertIn("Migracion explicita prevista", self.plan_run(repo, "--migrate-state"))
+
+    def test_plan_invalid_state_is_not_reset(self):
+        repo = self.plan_fixture()
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
+        state.parent.mkdir(parents=True)
+        for value in (b"schema=99\n", b"schema=1\n\0", b"schema=4\nriscv=1\n"):
+            state.write_bytes(value)
+            output = self.plan_run(repo, expected=1)
+            self.assertIn("estado invalido", output)
+            self.assertIn("Dictamen:", output)
+
+    def test_plan_destination_conflicts_before_apply_or_lock(self):
+        repo = self.plan_fixture()
+        config = Path(self.env["XDG_CONFIG_HOME"])
+        config.write_text("no es un directorio\n")
+        for operation in ("plan", "install", "update"):
+            self.assertIn("Directorio requerido no utilizable", self.plan_run(repo, operation=operation, expected=1))
+        config.unlink()
+        self.assertIn("Ruta HOME/XDG protegida", self.plan_run(repo, expected=1, XDG_CONFIG_HOME=str(repo / "config")))
+        self.assertIn("Ruta HOME/XDG no absoluta", self.plan_run(repo, expected=1, XDG_DATA_HOME="relative"))
+        config.mkdir()
+        destination = config / "nvim"
+        destination.write_text("configuracion anterior\n")
+        # Simular un UID distinto sin chown ni privilegios.
+        actual_stat = str((self.bin / "stat").resolve())
+        (self.bin / "stat").unlink()
+        self.executable("stat", f'if [[ "${{@: -1}}" == "$XDG_CONFIG_HOME/nvim" ]]; then printf "99999\\n"; else exec "{actual_stat}" "$@"; fi\n')
+        self.assertIn("Propietario incompatible", self.plan_run(repo, expected=1))
+        self.assertIn("Propietario incompatible", self.plan_run(repo, expected=1, operation="install"))
+
+    @unittest.skipIf(os.geteuid() == 0, "Los permisos efectivos se verifican como usuario normal")
+    def test_plan_checks_real_permissions_and_normal_user(self):
+        repo = self.plan_fixture()
+        self.assertIn(f"Usuario UID={os.geteuid()}", self.plan_run(repo, DOTFILES_ALLOW_ROOT="0"))
+        config = Path(self.env["XDG_CONFIG_HOME"])
+        config.mkdir(mode=0o500)
+        try:
+            self.assertIn("Directorio requerido no utilizable", self.plan_run(repo, expected=1, DOTFILES_ALLOW_ROOT="0"))
+        finally:
+            config.chmod(0o700)
+
+    def test_plan_reports_dirty_repository_without_refreshing_index(self):
+        repo = self.plan_fixture()
+        (repo / "untracked").write_text("local")
+        self.assertIn("Hay cambios locales", self.plan_run(repo, expected=1))
+        (repo / "untracked").unlink()
+        # Cambio de mtime del archivo seguido por status. El indice no debe
+        # refrescarse en disco incluso si Git detecta contenido identico.
+        path = repo / "setup/modules.conf"
+        info = path.stat()
+        os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + 10_000_000_000))
+        self.assertIn("Arbol Git limpio", self.plan_run(repo))
 
 
 if __name__ == "__main__":

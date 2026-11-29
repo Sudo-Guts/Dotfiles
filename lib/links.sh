@@ -4,6 +4,25 @@
 # Los únicos destinos permitidos son los declarados en el manifiesto.
 source "${DOTFILES_ROOT:?}/setup/manifest.sh"
 
+# Validacion sin crear padres. Si el directorio no existe, comprobar el
+# primer ancestro existente (incluye padres que son archivos o enlaces rotos).
+dotfiles_path_writable_dir() {
+    local directory="$1"
+    while [[ ! -e "$directory" && ! -L "$directory" ]]; do
+        directory="$(dirname -- "$directory")"
+    done
+    [[ -d "$directory" && -w "$directory" && -x "$directory" ]] ||
+        die "Directorio requerido no utilizable: $directory (para $1); revisa tipo y permisos."
+}
+
+dotfiles_path_owner() {
+    local destination="$1" owner
+    [[ -e "$destination" || -L "$destination" ]] || return 0
+    owner="$(stat -c %u -- "$destination")" || die "No se pudo comprobar el propietario: $destination"
+    [[ "$owner" == "$EUID" ]] ||
+        die "Propietario incompatible: $destination (UID $owner, se esperaba $EUID); revisa el destino con Workstation."
+}
+
 dotfiles_links_preflight() {
     local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
     local home_real config_real repo_real
@@ -57,6 +76,13 @@ dotfiles_links_preflight() {
             [[ "$dst_real" != "$other" && "$dst_real" != "$other/"* ]] ||
                 die "Destinos de enlaces superpuestos: ${DOTFILES_LINK_DESTINATIONS[i]}"
         done
+        dst="${DOTFILES_LINK_DESTINATIONS[i]}"
+        if ! dotfiles_link_matches "${DOTFILES_LINK_SOURCES[i]}" "$dst"; then
+            dotfiles_path_writable_dir "$(dirname -- "$dst")"
+            dotfiles_path_owner "$dst"
+            [[ ! -e "$dst" || -L "$dst" || -f "$dst" || -d "$dst" ]] ||
+                die "Tipo de destino de enlace no soportado: $dst"
+        fi
     done
 }
 

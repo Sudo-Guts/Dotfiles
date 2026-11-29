@@ -1,6 +1,8 @@
 # GUTS Dotfiles
 
-Configuración personal para un entorno de desarrollo en Debian y Ubuntu. Incluye Zsh, Kitty y Neovim, además de un instalador que prepara herramientas y enlaza las configuraciones.
+Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
+plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de
+validar GHDL para instalar Core. Incluye Zsh, Kitty y Neovim.
 
 ## Qué incluye
 
@@ -60,11 +62,28 @@ explica las equivalencias, los pendientes y la politica Pacman. El usuario
 mantiene Arch actualizado explicitamente; el bootstrap solo pide paquetes
 faltantes, sin refrescar la base ni actualizar el sistema.
 
-Requiere Git e Internet. Ejecuta el instalador como usuario normal; puede pedir permisos para instalar paquetes.
+La preparacion del sistema y sus repositorios corresponde a Workstation.
+Requiere Git antes de clonar y acceso a Internet para la instalacion real.
+Usa el directorio de proyectos previsto, o una ruta absoluta de tu eleccion,
+sin reemplazar un clon existente. Ejecuta primero la planificacion como usuario
+normal.
 
 ```bash
-git clone https://github.com/Sudo-Guts/Dotfiles.git ~/.dotfiles
-cd ~/.dotfiles
+git clone --branch dev https://github.com/Sudo-Guts/Dotfiles.git "$HOME/Projects/Dotfiles"
+cd "$HOME/Projects/Dotfiles"
+bash bin/dotfiles plan
+```
+
+`plan` muestra los requisitos, seleccion, proveedores locales, versiones,
+restricciones ABI, destinos y posibles conflictos. Acepta los mismos flags
+que `install`, pero no instala, escribe estado, actualiza indices, solicita
+sudo ni consulta el remoto. Un codigo 0 indica que no se detectaron bloqueos;
+los avisos no certifican compatibilidad. Un codigo 1 requiere revisar los
+bloqueos o el error indicado. Ver [preflight](setup/PLATFORM.md).
+
+Una vez resueltos los requisitos y autorizada la instalacion:
+
+```bash
 bash bin/dotfiles install
 ```
 
@@ -192,6 +211,7 @@ rama divergente o a otro historial y conserva los componentes opcionales.
 | Comando | Uso |
 |---|---|
 | `dotfiles help` | Ver comandos y opciones |
+| `dotfiles plan [opciones]` | Planificar install sin efectos persistentes |
 | `dotfiles update` | Actualizar el repositorio y sus componentes |
 | `dotfiles doctor` | Revisar enlaces y herramientas instaladas |
 | `dotfiles check` | Comprobar sintaxis y regresiones aisladas |

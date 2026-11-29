@@ -5,7 +5,7 @@ dotfiles_state_load() {
     local state_root="${XDG_STATE_HOME:-$HOME/.local/state}" key value schema=""
     local -A seen=()
     [[ "$state_root" == /* ]] || die "XDG_STATE_HOME debe ser una ruta absoluta."
-    DOTFILES_STATE_DIR="$(realpath -m -- "$state_root/dotfiles")"
+    DOTFILES_STATE_DIR="$(realpath -m -- "$state_root/dotfiles")" || die "Ruta de estado invalida."
     [[ "$DOTFILES_STATE_DIR" != "$DOTFILES_ROOT" && "$DOTFILES_STATE_DIR" != "$DOTFILES_ROOT/"* &&
        "$DOTFILES_ROOT" != "$DOTFILES_STATE_DIR/"* ]] || die "El estado debe quedar fuera del repositorio."
     DOTFILES_STATE_FILE="$DOTFILES_STATE_DIR/install.state"
@@ -20,6 +20,10 @@ dotfiles_state_load() {
     DOTFILES_WITH_AVR=0
     DOTFILES_WITH_STM32=0
     [[ -f "$DOTFILES_STATE_FILE" ]] || return 0
+    [[ -r "$DOTFILES_STATE_FILE" ]] || die "No se puede leer el estado; revisa sus permisos."
+    if IFS= read -r -d '' value < "$DOTFILES_STATE_FILE"; then
+        die "El estado contiene un byte NUL; no se modifico."
+    fi
     while IFS='=' read -r key value || [[ -n "$key" ]]; do
         [[ -n "$key" && ! ${seen[$key]+yes} ]] || die "Estado incompleto o duplicado: $key"
         seen[$key]=1
@@ -91,16 +95,23 @@ dotfiles_state_write() {
     mv -fT -- "$temporary" "$DOTFILES_STATE_FILE" || { rm -f -- "$temporary"; die "No se pudo guardar el estado."; }
 }
 
+# Git status puede refrescar el indice aun en una consulta. Desactivar
+# bloqueos opcionales, fsmonitor y fetch implicito de clones parciales.
+dotfiles_git_read() {
+    GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1 command git -c core.fsmonitor=false \
+        -C "$DOTFILES_ROOT" "$@"
+}
+
 dotfiles_git_head() {
     local root
-    root="$(git -C "$DOTFILES_ROOT" rev-parse --show-toplevel 2>/dev/null)" || die "Este comando requiere un clon Git."
+    root="$(dotfiles_git_read rev-parse --show-toplevel 2>/dev/null)" || die "Este comando requiere un clon Git."
     [[ "$(realpath -e -- "$root")" == "$DOTFILES_ROOT" ]] || die "La raíz no corresponde al repositorio Git."
-    git -C "$DOTFILES_ROOT" rev-parse --verify HEAD
+    dotfiles_git_read rev-parse --verify HEAD
 }
 
 dotfiles_git_clean() {
     local status
-    status="$(git -C "$DOTFILES_ROOT" status --porcelain)" || die "No se pudo comprobar el estado Git."
+    status="$(dotfiles_git_read status --porcelain --untracked-files=normal)" || die "No se pudo comprobar el estado Git."
     [[ -z "$status" ]] || die "Hay cambios locales en los dotfiles; guárdalos antes de instalar o actualizar."
 }
 
@@ -108,9 +119,9 @@ dotfiles_state_guard() {
     local target="$1" previous
     for previous in "$DOTFILES_APPLIED_COMMIT" "$DOTFILES_PENDING_COMMIT"; do
         [[ -n "$previous" ]] || continue
-        git -C "$DOTFILES_ROOT" cat-file -e "$previous^{commit}" 2>/dev/null ||
+        dotfiles_git_read cat-file -e "$previous^{commit}" 2>/dev/null ||
             die "No se puede verificar el commit aplicado o pendiente $previous; falta historial Git. Si es un clon superficial, recupera su historial. Si cambiaste a un repositorio con otro historial, usa: bash bin/dotfiles install --migrate-state."
-        git -C "$DOTFILES_ROOT" merge-base --is-ancestor "$previous" "$target" ||
+        dotfiles_git_read merge-base --is-ancestor "$previous" "$target" ||
             die "Esta revisión no contiene el último commit aplicado o pendiente. Usa una rama que lo incluya o, si quieres aplicar esta rama, ejecuta: bash bin/dotfiles install --migrate-state."
     done
 }

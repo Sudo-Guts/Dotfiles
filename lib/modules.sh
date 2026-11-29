@@ -51,4 +51,19 @@ dotfiles_modules_select() {
     export DOTFILES_NVIM_MODULES="${DOTFILES_SELECTED_MODULES[*]}"
 }
 
+# Aplicar solicitudes en memoria. Conserva la seleccion historica y el
+# comportamiento automatico de GNOME hasta la intervencion C2.
+dotfiles_modules_request() {
+    local module
+    for module in "$@"; do
+        [[ "$module" =~ ^[a-z]+$ && "${DOTFILES_MODULE_KIND[$module]:-}" == optional ]] ||
+            die "Modulo opcional desconocido: $module"
+        printf -v "DOTFILES_WITH_${module^^}" '%s' 1
+    done
+    if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]]; then
+        DOTFILES_WITH_GNOME=1
+    fi
+    dotfiles_modules_select
+}
+
 dotfiles_modules_load

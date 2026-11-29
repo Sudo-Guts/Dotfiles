@@ -106,3 +106,121 @@ dotfiles_packages_install_module() {
         native) dotfiles_packages_install "${DOTFILES_RESOLVED_PACKAGES[@]}" ;;
     esac
 }
+
+# Consultas de solo lectura para plan. No se llama a las rutas de instalacion
+# ni se crean los marcadores de APT. Un indice local incompleto no demuestra
+# que un paquete no exista.
+dotfiles_packages_status() {
+    local package="$1" output status version code
+    DOTFILES_PACKAGE_STATUS=unknown
+    DOTFILES_PACKAGE_VERSION=""
+    case "$DOTFILES_PLATFORM_PACKAGE_FAMILY" in
+        apt)
+            command -v dpkg-query >/dev/null 2>&1 || return 0
+            if output="$(LC_ALL=C dpkg-query -W -f='${Status}\t${Version}\n' -- "$package" 2>/dev/null)"; then
+                IFS=$'\t' read -r status version <<< "$output"
+                [[ -n "$status" && "$output" != *$'\n'* ]] || return 0
+                DOTFILES_PACKAGE_VERSION="$version"
+                case "$status" in
+                    'install ok installed') DOTFILES_PACKAGE_STATUS=installed ;;
+                    *) DOTFILES_PACKAGE_STATUS=incomplete ;;
+                esac
+            else
+                code=$?
+                if (( code == 1 )); then DOTFILES_PACKAGE_STATUS=missing; fi
+            fi ;;
+        pacman)
+            command -v pacman >/dev/null 2>&1 || return 0
+            if output="$(LC_ALL=C pacman -T -- "$package" 2>/dev/null)"; then
+                [[ -z "$output" ]] || return 0
+                DOTFILES_PACKAGE_STATUS=installed
+                if output="$(LC_ALL=C pacman -Q -- "$package" 2>/dev/null)"; then
+                    read -r status version <<< "$output"
+                    if [[ "$status" == "$package" && "$output" != *$'\n'* ]]; then
+                        DOTFILES_PACKAGE_VERSION="$version"
+                    fi
+                fi
+            else
+                code=$?
+                if [[ "$code" == 127 && "$output" == "$package" ]]; then
+                    DOTFILES_PACKAGE_STATUS=missing
+                fi
+            fi ;;
+    esac
+}
+
+# Una sola lectura de apt-cache para todo el plan; desactivar ambos caches en
+# disco. Pacman -Si consulta exclusivamente las bases locales de sincronizacion.
+# shellcheck disable=SC2034 # Resultados consumidos por lib/plan.sh.
+dotfiles_packages_candidates() {
+    local output line package="" name
+    declare -gA DOTFILES_PACKAGE_CANDIDATES=() DOTFILES_PACKAGE_CANDIDATE_STATE=()
+    (( $# )) || return 0
+    case "$DOTFILES_PLATFORM_PACKAGE_FAMILY" in
+        apt)
+            command -v apt-cache >/dev/null 2>&1 || return 0
+            output="$(LC_ALL=C apt-cache -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= policy -- "$@" 2>/dev/null)" || return 0
+            while IFS= read -r line; do
+                if [[ "$line" =~ ^([a-zA-Z0-9.+-]+)(:[a-zA-Z0-9-]+)?:$ ]]; then
+                    package="${BASH_REMATCH[1]}"
+                elif [[ -n "$package" && "$line" =~ ^[[:space:]]+Candidate:[[:space:]]+([^[:space:]]+)$ ]]; then
+                    if [[ "${BASH_REMATCH[1]}" == '(none)' ]]; then
+                        DOTFILES_PACKAGE_CANDIDATE_STATE["$package"]=none
+                    else
+                        DOTFILES_PACKAGE_CANDIDATES["$package"]="${BASH_REMATCH[1]}"
+                        DOTFILES_PACKAGE_CANDIDATE_STATE["$package"]=available
+                    fi
+                    package=""
+                fi
+            done <<< "$output" ;;
+        pacman)
+            command -v pacman >/dev/null 2>&1 || return 0
+            for name in "$@"; do
+                output="$(LC_ALL=C pacman -Si -- "$name" 2>/dev/null)" || continue
+                while IFS= read -r line; do
+                    if [[ "$line" =~ ^Version[[:space:]]*:[[:space:]]+([^[:space:]]+)$ ]]; then
+                        DOTFILES_PACKAGE_CANDIDATES["$name"]="${BASH_REMATCH[1]}"
+                        DOTFILES_PACKAGE_CANDIDATE_STATE["$name"]=available
+                        break
+                    fi
+                done <<< "$output"
+            done ;;
+    esac
+    return 0
+}
+
+# Version upstream deducible de una version estable del paquete nativo.
+# No adivinar versiones pre-release u otros formatos ambiguos.
+dotfiles_packages_upstream_version() {
+    local version="${1#*:}"
+    version="${version%-*}"
+    version="${version%%+*}"
+    [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || return 1
+    printf '%s\n' "$version"
+}
+
+# No ejecutar binarios encontrados en PATH (ni siquiera --version).
+# Solo asociar la version de un paquete instalado si su base registra la
+# ruta real. Es metadato del paquete, no una verificacion de los bytes.
+# shellcheck disable=SC2034 # Resultados consumidos por lib/plan.sh.
+dotfiles_packages_binary_version() {
+    local binary="$1" package="$2" target output
+    DOTFILES_BINARY_VERSION=""
+    DOTFILES_BINARY_PACKAGE_VERSION=""
+    [[ -n "$binary" && -n "$package" ]] || return 0
+    target="$(realpath -e -- "$binary" 2>/dev/null)" || return 0
+    case "$DOTFILES_PLATFORM_PACKAGE_FAMILY" in
+        apt)
+            output="$(LC_ALL=C dpkg-query -S -- "$target" 2>/dev/null)" || return 0
+            [[ "$output" != *$'\n'* ]] || return 0
+            [[ "$output" == "$package: $target" || "$output" == "$package:"*": $target" ]] || return 0 ;;
+        pacman)
+            output="$(LC_ALL=C pacman -Qoq -- "$target" 2>/dev/null)" || return 0
+            [[ "$output" == "$package" ]] || return 0 ;;
+        *) return 0 ;;
+    esac
+    dotfiles_packages_status "$package"
+    [[ "$DOTFILES_PACKAGE_STATUS" == installed && -n "$DOTFILES_PACKAGE_VERSION" ]] || return 0
+    DOTFILES_BINARY_PACKAGE_VERSION="$DOTFILES_PACKAGE_VERSION"
+    DOTFILES_BINARY_VERSION="$(dotfiles_packages_upstream_version "$DOTFILES_PACKAGE_VERSION" || true)"
+}

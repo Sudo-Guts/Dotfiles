@@ -35,6 +35,31 @@ Deja `DOTFILES_RESOLVED_PACKAGES` (array), `DOTFILES_RESOLVED_COMMANDS`,
 Los resultados de plataforma se detectan de nuevo; una variable del entorno
 no puede habilitar un gestor ni una distribucion derivada.
 
+## Consultas de plan (C1)
+
+El plan resuelve cada modulo seleccionado con `dotfiles_packages_resolve_module`
+y deduplica los nombres para su inventario. No activa modulos nuevos ni selecciona
+proveedores alternativos. El catalogo Arch conserva sus estados y motivos.
+
+- APT: una consulta `apt-cache -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= policy`
+  para los candidatos de los indices locales y `dpkg-query` para el estado/version
+  instalada. Las dos opciones desactivan la escritura de caches de paquetes.
+- Pacman: `-T` comprueba satisfaccion local, `-Q` informa una version del paquete
+  instalado cuando corresponde y `-Si` identifica candidatos en las bases
+  locales. No se invoca `-S` para instalar, ni se refresca ninguna base.
+- Se consultan las alternativas nativas de Neovim, Kitty y Tree-sitter CLI
+  solo para comparar metadatos con los minimos. No se incorporan a los paquetes
+  a instalar. Un comando externo sin asociacion de paquete no se ejecuta;
+  su version queda desconocida. El CLI Node mantiene su requisito >= 14.
+- Un candidato local no asegura acceso al archivo remoto ni que todas las
+  dependencias puedan resolverse. Un paquete sin candidato o una consulta
+  fallida se informa como disponibilidad desconocida, no "no existe".
+  Universe de Noble puede ser necesario; Workstation administra repositorios.
+
+No cambia la politica de instalacion de APT o Pacman ni sus marcadores.
+Consultar [plataforma y preflight](PLATFORM.md) para el contrato completo y
+las limitaciones ABI de Bookworm.
+
 ## Catalogo Arch
 
 Formato de cinco campos separados por `|`:

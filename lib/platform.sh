@@ -122,34 +122,58 @@ dotfiles_platform_report() {
     log "Plataforma: $DOTFILES_PLATFORM_NAME (ID=$DOTFILES_PLATFORM_ID, version=${DOTFILES_PLATFORM_VERSION:-sin VERSION_ID}, arquitectura=$DOTFILES_PLATFORM_ARCH, familia=$DOTFILES_PLATFORM_PACKAGE_FAMILY)."
 }
 
-# Solo install/update necesitan backend y arquitectura de los binarios core.
-# link conserva sus protecciones y no requiere gestor ni toolchain instalada.
-dotfiles_platform_preflight() {
+# Una sola comprobacion de requisitos para plan y el preflight efectivo.
+# No ejecuta gestores, no solicita privilegios ni cambia el entorno del host.
+dotfiles_platform_requirements() {
     local operation="$1" prerequisite
-    local -a prerequisites=(realpath dirname basename mkdir mktemp mv ln readlink rmdir)
+    local -a prerequisites=(realpath dirname basename mkdir mktemp mv ln readlink rmdir stat)
+    DOTFILES_PLATFORM_BLOCKERS=()
     case "$operation" in
-        install|update|link) ;;
+        install|update|link|plan) ;;
         *) die "Operacion de preflight desconocida: $operation." ;;
     esac
-    dotfiles_platform_detect || die "$DOTFILES_PLATFORM_ERROR"
-    dotfiles_platform_report
     case "$DOTFILES_PLATFORM_ID" in
         arch|ubuntu|debian) ;;
-        *) die "No se permite $operation en ID=$DOTFILES_PLATFORM_ID (ID_LIKE=${DOTFILES_PLATFORM_ID_LIKE:-ninguno}): distribucion no soportada; las derivadas requieren validacion explicita. Usa help, doctor o check para obtener informacion." ;;
+        *) DOTFILES_PLATFORM_BLOCKERS+=("No se permite $operation en ID=$DOTFILES_PLATFORM_ID (ID_LIKE=${DOTFILES_PLATFORM_ID_LIKE:-ninguno}): distribucion no soportada; las derivadas requieren validacion explicita.")
+           return 0 ;;
     esac
     if [[ "$operation" != link ]]; then
         if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman ]]; then
-            die "Arch Linux reconocido: backend Pacman disponible, pero install/update Core siguen bloqueados: GHDL es obligatorio y su proveedor no esta aprobado y validado. No se aplicaron cambios."
+            DOTFILES_PLATFORM_BLOCKERS+=("Arch Linux reconocido: backend Pacman disponible, pero install/update Core siguen bloqueados: GHDL es obligatorio y su proveedor no esta aprobado y validado. No se aplicaron cambios.")
         fi
         case "$DOTFILES_PLATFORM_ARCH" in
             x86_64|aarch64|arm64) ;;
-            *) die "Arquitectura no contemplada para $operation: $DOTFILES_PLATFORM_ARCH. Los binarios core requieren x86_64 o ARM64." ;;
+            *) DOTFILES_PLATFORM_BLOCKERS+=("Arquitectura no contemplada para $operation: $DOTFILES_PLATFORM_ARCH. Los binarios core requieren x86_64 o ARM64.") ;;
         esac
         # Solo herramientas del bootstrap; base instala curl, Zsh y lenguajes.
-        prerequisites+=(apt-get dpkg-query git flock cp rm find grep sed sort head tar)
+        prerequisites+=(git flock cp rm find grep sed sort head tar)
+        case "$DOTFILES_PLATFORM_PACKAGE_FAMILY" in
+            apt) prerequisites+=(apt-get dpkg-query) ;;
+            pacman) prerequisites+=(pacman) ;;
+        esac
         if (( EUID != 0 )); then prerequisites+=(sudo); fi
     fi
     for prerequisite in "${prerequisites[@]}"; do
-        command -v "$prerequisite" >/dev/null 2>&1 || die "Preflight $operation: falta el requisito minimo $prerequisite del bootstrap."
+        command -v "$prerequisite" >/dev/null 2>&1 ||
+            DOTFILES_PLATFORM_BLOCKERS+=("Preflight $operation: falta el requisito minimo $prerequisite del bootstrap; revisa la preparacion de Workstation.")
     done
+}
+
+# link conserva sus protecciones y no requiere gestor ni toolchain instalada.
+dotfiles_platform_preflight() {
+    dotfiles_platform_detect || die "$DOTFILES_PLATFORM_ERROR"
+    dotfiles_platform_report
+    dotfiles_platform_requirements "$1"
+    if (( ${#DOTFILES_PLATFORM_BLOCKERS[@]} )); then
+        die "${DOTFILES_PLATFORM_BLOCKERS[0]}"
+    fi
+}
+
+# ABI del sistema observada, no inferida a partir del codename.
+dotfiles_platform_glibc() {
+    local result
+    command -v getconf >/dev/null 2>&1 || return 1
+    result="$(LC_ALL=C getconf GNU_LIBC_VERSION 2>/dev/null)" || return 1
+    [[ "$result" =~ ^glibc[[:space:]]([0-9]+\.[0-9]+(\.[0-9]+)?)$ ]] || return 1
+    printf '%s\n' "${BASH_REMATCH[1]}"
 }
