@@ -325,6 +325,31 @@ esac
         lazy = Path(self.env["XDG_DATA_HOME"]) / "nvim/lazy/lazy.nvim/lua/lazy"
         lazy.mkdir(parents=True)
         (lazy / "init.lua").touch()
+        # C5: doctor exige repositorios con origen y pin exactos; se crean
+        # repositorios locales de prueba, sin descargar Oh My Zsh.
+        zsh_root = Path(self.env["HOME"]) / ".oh-my-zsh"
+        custom = zsh_root / "custom"
+        self.env.update(ZSH=str(zsh_root), ZSH_CUSTOM=str(custom))
+        catalog = repo / "setup/zsh-revisions.conf"
+        pins = []
+        for line in catalog.read_text().splitlines():
+            if not line or line.startswith("#"):
+                continue
+            name, url, _ = line.split("|")
+            path = zsh_root if name == "ohmyzsh" else custom / "plugins" / name
+            path.mkdir(parents=True)
+            self.git(path, "init", "-q", "--template=", "-b", "main")
+            if name == "ohmyzsh":
+                (path / ".gitignore").write_text("custom/\n")
+            (path / "fixture.zsh").write_text("# fixture C5\n")
+            self.git(path, "remote", "add", "origin", url)
+            self.git(path, "add", ".")
+            self.git(path, "commit", "-qm", "zsh fixture")
+            pin = self.git(path, "rev-parse", "HEAD").stdout.strip()
+            pins.append(f"{name}|{url}|{pin}\n")
+        catalog.write_text("".join(pins))
+        self.git(repo, "add", "setup/zsh-revisions.conf")
+        self.git(repo, "commit", "-qm", "pines Zsh fixture")
         return rows
 
     def test_doctor_only_requires_selected_components(self):
@@ -469,7 +494,8 @@ esac
 
     def test_nvim_preparation_only_repairs_missing_components(self):
         self.executable("tree-sitter", "exit 0\n")
-        self.executable("nvim", '''if [[ "${DOTFILES_NVIM_READONLY:-}" == 1 ]]; then
+        self.executable("nvim", '''printf '# dotfiles-mason-inventory schema=1\\nfixture\\n' > "$DOTFILES_MASON_INVENTORY"
+if [[ "${DOTFILES_NVIM_READONLY:-}" == 1 ]]; then
     printf 'check\\n' >> "$TEST_NVIM_LOG"
     if [[ "$TEST_NVIM_STATE" != plugins-missing ]]; then printf 'ready\\n' > "$DOTFILES_NVIM_PLUGINS_READY"; fi
     [[ "$TEST_NVIM_STATE" == healthy ]]
@@ -485,6 +511,9 @@ fi
                 log.unlink(missing_ok=True)
                 self.invoke(["bash", str(ROOT / "setup/modules/nvim-tools.sh")], TEST_NVIM_LOG=str(log), TEST_NVIM_STATE=state)
                 self.assertEqual(log.read_text().splitlines(), expected)
+                inventory = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/mason.inventory.tsv"
+                self.assertTrue(inventory.read_text().startswith("# dotfiles-mason-inventory schema=1\n"))
+                self.assertEqual(inventory.stat().st_mode & 0o777, 0o600)
 
     def test_docker_reuses_key_and_repository(self):
         self.check_docker_repository("ID=debian\nVERSION_CODENAME=bookworm\n", "debian", "bookworm")

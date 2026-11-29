@@ -39,6 +39,7 @@ if [[ -d "$DOTFILES_STATE_DIR/backups" ]]; then
 fi
 source "$DOTFILES_ROOT/lib/modules.sh"
 source "$DOTFILES_ROOT/lib/artifacts.sh"
+source "$DOTFILES_ROOT/lib/zsh-revisions.sh"
 dotfiles_modules_select
 for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     if dotfiles_artifact_contract "$module"; then
@@ -86,6 +87,7 @@ if dotfiles_module_enabled docker; then
     fi
 fi
 if dotfiles_module_enabled zsh && command -v zsh >/dev/null; then
+    if ! (dotfiles_zsh_preflight 1); then pending "Revisiones Zsh incompletas o incompatibles."; fi
     while IFS= read -r -d '' file; do
         zsh -n "$file" || failures=$((failures+1))
     done < <(find "$DOTFILES_ROOT/config/zsh" -type f \( -name '*.zsh' -o -name .zshrc \) -print0)

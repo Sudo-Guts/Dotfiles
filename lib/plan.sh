@@ -3,6 +3,7 @@
 # No ejecuta instaladores ni herramientas encontradas en PATH.
 source "$DOTFILES_ROOT/lib/git-config.sh"
 source "$DOTFILES_ROOT/lib/artifacts.sh"
+source "$DOTFILES_ROOT/lib/zsh-revisions.sh"
 
 dotfiles_plan_note() {
     local level="$1"
@@ -215,6 +216,7 @@ dotfiles_providers_preflight() {
 dotfiles_apply_preflight() {
     dotfiles_paths_preflight
     dotfiles_git_config_preflight
+    dotfiles_zsh_preflight
     dotfiles_plan_reset 0
     dotfiles_providers_preflight
     (( DOTFILES_PLAN_BLOCKS == 0 )) || die "Preflight: resuelve los bloqueos indicados antes de instalar."
@@ -285,10 +287,13 @@ dotfiles_plan_paths() {
             dotfiles_plan_note BLOQUEO "Configuracion global Git incompatible; revisa el error anterior."
         fi
     fi
+    if message="$(dotfiles_zsh_preflight 2>&1)"; then
+        printf '%s\n' "$message"
+    else
+        dotfiles_plan_note BLOQUEO "$message"
+    fi
     # Inventario superficial de destinos auxiliares y de instalaciones antiguas.
-    for destination in "${ZSH:-$HOME/.oh-my-zsh}" \
-        "${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}/plugins" \
-        "$HOME/.local/kitty.app" "$HOME/.local/opt/nvim-$NVIM_VERSION" "$HOME/.local/bin/fd"; do
+    for destination in "$HOME/.local/kitty.app" "$HOME/.local/opt/nvim-$NVIM_VERSION" "$HOME/.local/bin/fd"; do
         if [[ -e "$destination" || -L "$destination" ]]; then
             dotfiles_plan_note INFO "Destino auxiliar preexistente: $destination (propiedad logica no demostrada)"
             if ! message="$(dotfiles_path_owner "$destination" 2>&1)"; then
@@ -380,7 +385,10 @@ dotfiles_plan_packages() {
         done
     done
     dotfiles_providers_preflight
-    dotfiles_plan_note INFO "Iosevka Nerd Font $NERD_FONT_VERSION (Iosevka.tar.xz); Zsh/OMZ y Lazy/Mason usan los instaladores existentes; no se ejecutaron ni consultaron redes."
+    dotfiles_plan_note INFO "Iosevka Nerd Font $NERD_FONT_VERSION (Iosevka.tar.xz); Zsh fijado por commit; registro Mason mutable, sin consulta de red."
+    if [[ -f "$DOTFILES_STATE_DIR/mason.inventory.tsv" && ! -L "$DOTFILES_STATE_DIR/mason.inventory.tsv" ]]; then
+        dotfiles_plan_note INFO "Ultimo inventario Mason de preparacion explicita: $DOTFILES_STATE_DIR/mason.inventory.tsv (no certifica estado actual)."
+    fi
     path="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont/.version"
     if [[ -f "$path" && ! -L "$path" && -r "$path" ]]; then
         font_marker=""

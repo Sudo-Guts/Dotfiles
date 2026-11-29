@@ -1,4 +1,12 @@
 local M = {}
+local audit_path = vim.fs.joinpath(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)), "mason-audit.lua")
+
+function M.record()
+    local path = vim.env.DOTFILES_MASON_INVENTORY
+    if path and path ~= "" then
+        dofile(audit_path).write(path)
+    end
+end
 
 function M.locked()
     assert(package.loaded.lazy, "No se cargó Lazy; ejecuta dotfiles install")
@@ -76,6 +84,12 @@ function M.check()
         else
             print("REVISAR " .. item.name .. ": " .. item.message)
         end
+    end
+    local ok, rows = pcall(function() return dofile(audit_path).collect(false) end)
+    if ok then
+        for _, row in ipairs(rows) do print("Mason inventario: " .. row) end
+    else
+        print("REVISAR inventario Mason: no se pudo determinar localmente")
     end
     assert(#failed == 0, table.concat(failed, "\n"))
     print("Núcleo de Neovim verificado; los parsers auxiliares son opcionales.")

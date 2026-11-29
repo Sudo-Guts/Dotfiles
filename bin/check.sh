@@ -26,6 +26,7 @@ python3 "$repo/tests/pacman.py"
 python3 "$repo/tests/install.py"
 python3 "$repo/tests/recovery.py"
 python3 "$repo/tests/artifacts.py"
+python3 "$repo/tests/zsh.py"
 
 if command -v zsh >/dev/null; then
     while IFS= read -r -d '' file; do zsh -n "$file"; done \
@@ -51,6 +52,7 @@ if command -v nvim >/dev/null; then
         if not ok then print(err); vim.cmd("cquit 1") end
     ' +qa
     DOTFILES_TEST_ROOT="$repo" nvim --clean --headless -l "$repo/tests/tools.lua"
+    DOTFILES_TEST_ROOT="$repo" nvim --clean --headless -l "$repo/tests/mason-audit.lua"
     python3 "$repo/tests/nvim.py"
 else
     printf 'Neovim no está instalado; se omite la comprobación de sintaxis Lua.\n'

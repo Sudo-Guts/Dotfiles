@@ -109,6 +109,12 @@ sus plugins, herramientas y parsers completos, una comprobación local evita
 restaurarlos o descargarlos de nuevo. Si solo faltan herramientas o parsers,
 se conservan los plugins que coinciden con el lockfile.
 
+Oh My Zsh y sus tres plugins externos tienen commits exactos declarados en
+`setup/zsh-revisions.conf`. Se comprueban origen y cambios locales antes de
+aplicar; no se fuerza un checkout ni se reemplaza un repositorio ajeno.
+La preparacion explicita del editor registra recibos y desviaciones Mason
+en el estado local. Ver [reproducibilidad](setup/REPRODUCIBILITY.md).
+
 `update` sincroniza la rama y aplica las versiones previstas por esa revisión.
 APT comprueba cada paquete seleccionado una sola vez por ejecución y comparte
 el refresco del índice; Docker lo vuelve a invalidar únicamente si cambia su
