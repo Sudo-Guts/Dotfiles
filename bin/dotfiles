@@ -105,6 +105,7 @@ source "$DOTFILES_ROOT/lib/state.sh"
 source "$DOTFILES_ROOT/lib/plan.sh"
 dotfiles_state_load
 # Validar la revision y los destinos antes de crear el bloqueo o sincronizar.
+dotfiles_git_require_local_objects
 head="$(dotfiles_git_head)"
 dotfiles_git_clean
 if [[ "$command_name" == update ]]; then

@@ -394,9 +394,13 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         self.executable("getconf", '[[ "$*" == GNU_LIBC_VERSION ]]\nprintf "glibc %s\\n" "$TEST_PLAN_GLIBC"\n')
         self.executable("git", '''if [[ "${GIT_OPTIONAL_LOCKS:-}" == 0 && "${GIT_NO_LAZY_FETCH:-}" == 1 &&
       "$1" == -c && "$2" == core.fsmonitor=false && "$3" == -C ]]; then
+    if [[ "${TEST_PLAN_PARTIAL:-0}" == 1 && ( "$5" != config || "$6" != --get-regexp ) ]]; then
+        printf "git object query in partial clone %s\\n" "$*" > "$TEST_COMMAND_LOG"
+        exit 97
+    fi
     case "$5" in
         rev-parse|symbolic-ref|status|cat-file|merge-base) exec "$TEST_REAL_GIT" "$@" ;;
-        config) if [[ "$6" == --get ]]; then exec "$TEST_REAL_GIT" "$@"; fi ;;
+        config) if [[ "$6" == --get || "$6" == --get-regexp ]]; then exec "$TEST_REAL_GIT" "$@"; fi ;;
     esac
 fi
 printf "git %s\\n" "$*" > "$TEST_COMMAND_LOG"
@@ -588,6 +592,22 @@ exit 97
         info = path.stat()
         os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns + 10_000_000_000))
         self.assertIn("Arbol Git limpio", self.plan_run(repo))
+
+    def test_partial_clone_is_rejected_before_git_object_queries(self):
+        repo = self.plan_fixture()
+        def configure(key, value):
+            result = self.invoke([GIT, "-C", str(repo), "config", key, value])
+            self.assertEqual(result.returncode, 0, result.stderr)
+        configure("remote.origin.promisor", "false")
+        self.assertIn("Arbol Git limpio", self.plan_run(repo))
+        configure("remote.origin.promisor", "true")
+        for operation in ("plan", "install", "update"):
+            with self.subTest(operation=operation):
+                output = self.plan_run(repo, expected=1, operation=operation, TEST_PLAN_PARTIAL="1")
+                self.assertIn("Clon parcial detectado", output)
+        configure("remote.origin.promisor", "false")
+        configure("extensions.partialClone", "origin")
+        self.assertIn("Clon parcial detectado", self.plan_run(repo, expected=1, TEST_PLAN_PARTIAL="1"))
 
 
 if __name__ == "__main__":

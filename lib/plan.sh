@@ -196,6 +196,9 @@ dotfiles_plan_repository() {
     local branch upstream remote merge
     DOTFILES_PLAN_HEAD=""
     dotfiles_plan_note INFO "Repositorio: $DOTFILES_ROOT"
+    if ! dotfiles_plan_validate dotfiles_git_require_local_objects; then
+        return 0
+    fi
     if DOTFILES_PLAN_HEAD="$(dotfiles_git_head 2>/dev/null)"; then
         dotfiles_plan_note INFO "Commit: $DOTFILES_PLAN_HEAD"
     else

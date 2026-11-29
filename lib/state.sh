@@ -102,6 +102,29 @@ dotfiles_git_read() {
         -C "$DOTFILES_ROOT" "$@"
 }
 
+# Git 2.43 (Noble) no reconoce GIT_NO_LAZY_FETCH. En un clon parcial,
+# incluso una consulta de objetos puede traer datos. Consultar solo config
+# primero y rechazar esa modalidad en vez de provocar fetch implicito.
+dotfiles_git_require_local_objects() {
+    local configuration key value code
+    if configuration="$(dotfiles_git_read config --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' 2>/dev/null)"; then
+        while read -r key value; do
+            case "$key" in
+                extensions.partialclone)
+                    die "Clon parcial detectado; plan/preflight requieren un clon completo para no hacer fetch implicito." ;;
+                remote.*.promisor)
+                    case "${value,,}" in
+                        false|no|off|0) ;;
+                        *) die "Clon parcial detectado (remote promisor); plan/preflight requieren un clon completo para no hacer fetch implicito." ;;
+                    esac ;;
+            esac
+        done <<< "$configuration"
+    else
+        code=$?
+        (( code == 1 )) || die "No se pudo comprobar la configuracion local de Git."
+    fi
+}
+
 dotfiles_git_head() {
     local root
     root="$(dotfiles_git_read rev-parse --show-toplevel 2>/dev/null)" || die "Este comando requiere un clon Git."

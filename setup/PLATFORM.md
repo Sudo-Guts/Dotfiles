@@ -114,6 +114,10 @@ bloqueos comprobados (puede haber avisos). Un error fatal de interpretacion
 del manifiesto tambien devuelve error. Plan no obtiene informacion de GitHub,
 no ejecuta fetch/pull ni refresca el indice Git: usa consultas con
 `GIT_OPTIONAL_LOCKS=0`, `GIT_NO_LAZY_FETCH=1` y fsmonitor desactivado.
+Git 2.43 de Noble no reconoce GIT_NO_LAZY_FETCH. Por ello, antes de cualquier
+consulta de objetos, se comprueba la configuracion Git y se rechaza un clon
+parcial (extensions.partialClone o remote promisor activo). Usa un clon
+completo; plan no intenta descargar los objetos faltantes.
 No crea estado, lock, cache, enlaces, respaldos, ni solicita sudo. El usuario
 normal debe tener sudo disponible para el futuro install (no se prueba su clave
 ni autorizacion). Plan no descarga ni carga la configuracion de Neovim/Zsh.
