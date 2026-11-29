@@ -121,9 +121,6 @@ dotfiles_providers_preflight() {
     local module binary current glibc candidate candidate_version
     glibc="$(dotfiles_platform_glibc || true)"
     dotfiles_plan_note INFO "glibc detectada: ${glibc:-desconocida} (getconf)"
-    if dotfiles_module_enabled gnome && ! command -v gsettings >/dev/null 2>&1; then
-        dotfiles_plan_note BLOQUEO "GNOME seleccionado por la sesion: falta gsettings y no hay proveedor declarado en ese modulo; revisa Workstation."
-    fi
     for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
         dotfiles_provider_info "$module" || continue
         binary="$(type -P "$DOTFILES_PROVIDER_COMMAND" || true)"
@@ -407,14 +404,16 @@ dotfiles_plan() {
     done
     dotfiles_plan_note INFO "Obligatorios: ${core[*]}"
     dotfiles_plan_note INFO "Opcionales solicitados: ${*:-ninguno}"
+    dotfiles_plan_note INFO "GNOME: capacidad grafica independiente de Core; perfil grafico no implementado. No se comprueba la sesion ni sus herramientas."
     if dotfiles_plan_validate dotfiles_state_load; then
         dotfiles_state_load
         state_ok=1
-        for module in riscv docker gnome apache ssh avr stm32; do
+        for module in riscv docker apache ssh avr stm32; do
             variable="DOTFILES_WITH_${module^^}"
             if [[ "${!variable}" == 1 ]]; then historical+=("$module"); fi
         done
         dotfiles_plan_note INFO "Selecciones persistentes: ${historical[*]:-ninguna}"
+        dotfiles_plan_note INFO "$(dotfiles_state_gnome_summary)"
         dotfiles_plan_note INFO "Estado: $DOTFILES_STATE_FILE; aplicado=${DOTFILES_APPLIED_COMMIT:-ninguno}; pendiente=${DOTFILES_PENDING_COMMIT:-ninguno}"
         if [[ -n "$DOTFILES_PENDING_COMMIT" ]]; then
             dotfiles_plan_note AVISO "Hay una instalacion pendiente; revisa y reintenta la revision compatible."
@@ -432,11 +431,14 @@ dotfiles_plan() {
         fi
         dotfiles_modules_request "$@"
         dotfiles_plan_note INFO "Seleccion efectiva: ${DOTFILES_SELECTED_MODULES[*]}"
-        dotfiles_plan_note INFO "GNOME conserva seleccion automatica por sesion hasta C2; gnome historico y --with-gnome no fuerzan la seleccion. STM32 se conserva para su rama."
+        if (( DOTFILES_WITH_STM32 )); then
+            dotfiles_plan_note INFO "STM32: seleccion conservada para su rama independiente."
+        fi
         dotfiles_plan_paths
         if (( platform_ok )); then dotfiles_plan_packages; fi
     else
         dotfiles_plan_note AVISO "Seleccion efectiva y proveedores no determinables con estado invalido; no se sustituyo por valores vacios."
+        dotfiles_plan_note INFO "Estado historico GNOME: desconocido (estado invalido)."
     fi
     if (( change_shell )); then
         if command -v chsh >/dev/null 2>&1; then

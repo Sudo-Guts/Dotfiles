@@ -436,8 +436,13 @@ exit 97
                       "glibc detectada: 2.39", "Cambio de shell solicitado", "0 bloqueos."):
             self.assertIn(value, output)
         selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line)
-        for name in ("cpp", "python", "hdl", "gnome", "avr", "ssh", "nvim-tools"):
+        for name in ("kitty", "cpp", "python", "hdl", "avr", "ssh", "nvim-tools"):
             self.assertIn(name, selected.split())
+        self.assertNotIn("gnome", selected.split())
+        self.assertIn("--with-gnome es un alias histórico sin efecto", output)
+        self.assertIn("GNOME: capacidad grafica independiente de Core; perfil grafico no implementado", output)
+        self.assertIn("Estado historico GNOME: sin estado previo", output)
+        self.assertNotIn("Comando gsettings", output)
 
     def test_plan_bookworm_blocks_incompatible_required_artifact_before_writes(self):
         repo = self.plan_fixture("debian", "12", "bookworm", "2.36")
@@ -459,13 +464,19 @@ exit 97
     def test_plan_arch_reports_pending_providers_and_native_candidates(self):
         repo = self.plan_fixture("arch", "", "", "2.42")
         self.plan_db(installed={"git": "2.50.0-1"}, candidates={"gtkwave": "3.3.116-2"}, provides=["xz"])
-        output = self.plan_run(repo, "--with-riscv", "--with-docker", expected=1)
+        (self.bin / "gsettings").unlink()
+        session = dict(XDG_CURRENT_DESKTOP="ubuntu:GNOME", XDG_SESSION_TYPE="wayland")
+        output = self.plan_run(repo, "--with-riscv", "--with-docker", "--with-gnome", expected=1, **session)
         for value in ("familia=pacman", "GHDL es obligatorio", "hdl: proveedor pendiente",
                       "riscv: proveedor pendiente", "docker: proveedor pendiente",
                       "Paquete git: instalado/satisfecho 2.50.0-1",
                       "Paquete xz: instalado/satisfecho por proveedor", "candidato local=3.3.116-2"):
             self.assertIn(value, output)
-        self.assertIn("GHDL es obligatorio", self.plan_run(repo, operation="install", expected=1))
+        selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
+        self.assertNotIn("gnome", selected)
+        self.assertIn("hdl", selected)
+        for operation in ("install", "update"):
+            self.assertIn("GHDL es obligatorio", self.plan_run(repo, "--with-gnome", operation=operation, expected=1, **session))
         (self.bin / "pacman").unlink()
         self.assertIn("falta el requisito minimo pacman", self.plan_run(repo, expected=1))
 
@@ -529,7 +540,10 @@ exit 97
                     text += "stm32=1\n"
                 state.write_text(text)
                 output = self.plan_run(repo, "--with-ssh")
-                self.assertIn("Selecciones persistentes: riscv gnome", output)
+                self.assertIn("Selecciones persistentes: riscv", output)
+                persistent = next(line for line in output.splitlines() if "Selecciones persistentes:" in line)
+                self.assertNotIn("gnome", persistent.split())
+                self.assertIn("Estado historico GNOME: gnome=1 (no autoriza cambios graficos)", output)
                 selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
                 self.assertIn("riscv", selected)
                 self.assertIn("ssh", selected)
@@ -608,6 +622,53 @@ exit 97
         configure("remote.origin.promisor", "false")
         configure("extensions.partialClone", "origin")
         self.assertIn("Clon parcial detectado", self.plan_run(repo, expected=1, TEST_PLAN_PARTIAL="1"))
+
+    def test_plan_is_independent_of_desktop_and_historical_gnome(self):
+        repo = self.plan_fixture()
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
+        state.parent.mkdir(parents=True)
+        # La foto completa de plan_run incluye preferencias ficticias, el
+        # estado anterior y .git. Ninguna llamada a gsettings esta permitida.
+        preferences = Path(self.env["XDG_CONFIG_HOME"]) / "dconf/user"
+        preferences.parent.mkdir(parents=True)
+        preferences.write_bytes(b"atajos personales; guts-kitty personalizado\n")
+        sessions = (
+            ("wayland", "ubuntu:GNOME", "wayland", "wayland-0", "", ""),
+            ("x11", "GNOME", "x11", "", ":0", ""),
+            ("tty", "", "tty", "", "", ""),
+            ("ssh", "", "", "", "", "fixture"),
+            ("ambiguous", "NOTGNOME", "wayland", "wayland-0", "", ""),
+        )
+        reference = {}
+        for gsettings in ("no funcional", "ausente"):
+            if gsettings == "ausente":
+                (self.bin / "gsettings").unlink()
+                self.assertIsNone(shutil.which("gsettings", path=self.env["PATH"]))
+            for historical in (0, 1):
+                state.write_text(
+                    "schema=4\napplied_commit=\npending_commit=\nriscv=1\ndocker=0\n"
+                    f"gnome={historical}\napache=0\nssh=1\navr=0\nstm32=1\n"
+                )
+                for label, desktop, session_type, wayland, display, ssh in sessions:
+                    with self.subTest(gsettings=gsettings, historical=historical, session=label):
+                        output = self.plan_run(
+                            repo, "--with-gnome", "--with-avr",
+                            XDG_CURRENT_DESKTOP=desktop, XDG_SESSION_TYPE=session_type,
+                            WAYLAND_DISPLAY=wayland, DISPLAY=display, SSH_CONNECTION=ssh,
+                            DBUS_SESSION_BUS_ADDRESS="", XDG_RUNTIME_DIR=str(self.base / "runtime"),
+                        )
+                        self.assertIn("0 bloqueos.", output)
+                        self.assertIn("Selecciones persistentes: riscv ssh stm32", output)
+                        self.assertIn(f"Estado historico GNOME: gnome={historical}", output)
+                        self.assertIn("--with-gnome es un alias histórico sin efecto", output)
+                        selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
+                        self.assertTrue({"kitty", "cpp", "python", "hdl", "nvim-tools", "avr", "riscv", "ssh"}.issubset(selected))
+                        self.assertNotIn("gnome", selected)
+                        self.assertNotIn("stm32", selected)
+                        self.assertNotIn("Comando gsettings", output)
+                        # Con el mismo estado, el plan completo es identico
+                        # en todas las sesiones y con/sin GSettings.
+                        self.assertEqual(output, reference.setdefault(historical, output))
 
 
 if __name__ == "__main__":

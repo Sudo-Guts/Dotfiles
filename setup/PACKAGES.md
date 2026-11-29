@@ -98,7 +98,7 @@ Ninguna fila certifica ejecucion real ni una instalacion completa de Arch.
 | nvim | none; disponible sin probar | Instalador upstream fijado existente |
 | fonts | none; disponible sin probar | Archivo upstream fijado existente |
 | treesitter-cli | none; disponible sin probar | Instalador upstream fijado existente |
-| gnome | none; disponible sin probar | Integra una sesion GNOME activa; no instala GNOME |
+| gnome | none; reservado para Desktop (C2) | No seleccionado en Core; perfil grafico no implementado |
 | nvim-tools | none; disponible sin probar | Preparacion existente; Mason/servidores/parsers sin validar en Arch |
 | hdl | pending; proveedor obligatorio | Icarus/GTKWave oficiales verificados; falta GHDL aprobado y comprobado |
 | riscv | pending; contrato incompatible aun | Prefijo riscv64-elf, frente a riscv64-unknown-elf; depuracion pendiente |

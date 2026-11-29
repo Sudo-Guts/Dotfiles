@@ -10,7 +10,7 @@ validar GHDL para instalar Core. Incluye Zsh, Kitty y Neovim.
 - Serie para explorar el grafo de ramas y commits desde la terminal con `glpick`.
 - Neovim con herramientas para C/C++, Python, Verilog/SystemVerilog y VHDL.
 - Desde Neovim puedes compilar y ejecutar proyectos C/C++, depurar C/C++ y Python, y simular proyectos HDL.
-- Integración automática de Kitty con GNOME para abrir la terminal con `Ctrl+T`.
+- Kitty como terminal obligatoria; la personalizacion de GNOME queda separada de Core.
 - Opciones de instalación para AVR/ATmega, RISC-V, Docker, Apache y OpenSSH.
 
 En C/C++, el estilo predeterminado usa cuatro espacios, llaves en la misma
@@ -38,10 +38,9 @@ AVR, RISC-V, Docker, Apache y OpenSSH son opcionales y se añaden mediante
 Su selección se conserva al repetir `install` o ejecutar `update`; omitir un
 flag no desinstala ni desactiva un componente ya seleccionado.
 
-La integración con GNOME depende de la sesión activa. Configura Kitty cuando
-detecta GNOME y se omite en otros entornos; no instala el escritorio. La opción
-`--with-gnome` se conserva como alias de compatibilidad. HDL y Python forman
-parte del núcleo, por lo que no existen `--with-hdl` ni `--with-python`.
+GNOME sobre Wayland es el escritorio de referencia, pero su personalizacion
+es independiente de Core. HDL y Python forman parte del nucleo, por lo que
+no existen `--with-hdl` ni `--with-python`.
 
 Los módulos, sus dependencias, los paquetes APT y los comandos de diagnóstico
 se declaran en `setup/modules.conf`. El instalador y `doctor` usan esa misma
@@ -117,13 +116,33 @@ dotfiles install --with-docker
 dotfiles install --with-apache --with-ssh
 ```
 
-En sesiones GNOME, `dotfiles install` y `dotfiles update` configuran automáticamente
-el atajo `Ctrl+T` para abrir Kitty, sin borrar otros atajos personalizados ni
-duplicar su entrada. En otros escritorios se omite este paso; no se instala GNOME.
-La opción antigua `--with-gnome` sigue aceptándose por compatibilidad, pero ya
-no es necesaria.
-
 El shell predeterminado solo cambia si se solicita con `--change-shell`.
+
+### GNOME y Core (C2)
+
+`plan`, `install`, `update` y `doctor` no seleccionan la integracion GNOME
+ni consultan o modifican sus preferencias. Core no necesita una sesion
+grafica activa, GSettings, GNOME Shell, Wayland ni un bus grafico para sus
+operaciones. Kitty se conserva como herramienta obligatoria.
+
+El alias `--with-gnome` sigue aceptandose, con un aviso de que no tiene
+efecto. El campo historico `gnome=0|1` se conserva en el estado, pero no
+autoriza cambios graficos ni se actualiza al detectar una sesion. Los atajos
+existentes, incluido el antiguo atajo de Kitty, se dejan intactos. No se
+requiere migrar el formato de estado por C2.
+
+El perfil grafico todavia no esta implementado. El instalador interno
+`setup/modules/gnome.sh` queda suspendido y rechaza incluso su invocacion
+directa. La futura personalizacion se aplicara mediante una operacion
+explicita, fuera de Core. No se habilita un comando desktop en esta fase.
+
+La instalacion de Kitty conserva su mecanismo anterior, incluido el
+lanzador de aplicacion; no es una aplicacion de preferencias GNOME.
+
+Al pasar desde una revision anterior a C2, obten primero el codigo nuevo
+en el clon de Git. La revision antigua conserva su propio comportamiento;
+en particular, su preflight podria exigir GSettings antes de actualizar.
+No ejecutes el instalador antiguo para recuperar esta separacion.
 
 `--with-avr` instala `gcc-avr`, `binutils-avr`, `avr-libc`, `avrdude` y `make`.
 La selección se conserva en `install` y `update`; el estado anterior se adapta

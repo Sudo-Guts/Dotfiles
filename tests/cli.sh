@@ -32,7 +32,10 @@ help_text="$(bash "$cli" help)"
 [[ "$(bash "$cli" install --help)" == "$help_text" ]] || fail 'install --help es diferente'
 [[ "$(bash "$cli" plan --help)" == "$help_text" ]] || fail 'plan --help es diferente'
 [[ "$help_text" == *"plan      Planifica install"* ]] || fail 'Falta documentar plan'
-[[ "$help_text" == *"En sesiones GNOME configura Ctrl+T para Kitty de forma automática."* ]] || fail "Falta documentar la integración GNOME predeterminada"
+# C2 retira el comportamiento automatico; --with-gnome es solo un alias.
+[[ "$help_text" == *"Alias histórico sin efecto"* ]] || fail 'Falta documentar el alias GNOME'
+[[ "$help_text" == *"GNOME es independiente de Core"* ]] || fail 'Falta documentar la separación de GNOME'
+[[ "$help_text" != *"configura Ctrl+T para Kitty de forma automática"* ]] || fail 'La ayuda anuncia la integración retirada'
 
 for option in --with-avr --with-riscv --with-docker --with-gnome --with-apache --with-ssh --change-shell --migrate-state; do
     [[ "$help_text" == *"$option"* ]] || fail "La ayuda no documenta $option"
@@ -51,6 +54,7 @@ expect_rejection 'Cambio de shell en update' update --change-shell
 expect_rejection 'Migración en update' update --migrate-state
 expect_rejection 'Argumentos de doctor' doctor --with-avr
 expect_rejection 'Argumentos de link' link --with-avr
+expect_rejection 'Desktop todavia no implementado' desktop apply
 expect_rejection 'Comando desconocido' comando-desconocido
 
 printf 'CLI: ayuda, opciones existentes y rechazo de argumentos inválidos verificados.\n'

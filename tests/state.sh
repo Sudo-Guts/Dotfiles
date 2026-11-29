@@ -22,17 +22,21 @@ fixture() {
 }
 
 for schema in 1 2 3 4; do
-    fixture "$schema"
-    dotfiles_state_load
-    [[ "$DOTFILES_WITH_RISCV" == 1 && "$DOTFILES_WITH_DOCKER" == 0 && "$DOTFILES_WITH_GNOME" == 1 ]]
-    [[ "$DOTFILES_WITH_STM32" == "$((schema == 4))" ]]
-    dotfiles_state_write
-    [[ "$(head -n1 "$state")" == schema=4 ]]
-    dotfiles_state_load
-    [[ "$DOTFILES_WITH_RISCV" == 1 && "$DOTFILES_WITH_STM32" == "$((schema == 4))" ]]
-    [[ "$DOTFILES_WITH_DOCKER" == 0 && "$DOTFILES_WITH_GNOME" == 1 && "$DOTFILES_WITH_SSH" == 0 ]]
-    [[ "$DOTFILES_WITH_APACHE" == "$((schema >= 2))" && "$DOTFILES_WITH_AVR" == "$((schema >= 3))" ]]
-    [[ "$(stat -c %a "$state")" == 600 ]]
+    for historical_gnome in 0 1; do
+        fixture "$schema"
+        sed -i "s/^gnome=1$/gnome=$historical_gnome/" "$state"
+        dotfiles_state_load
+        [[ "$DOTFILES_WITH_RISCV" == 1 && "$DOTFILES_WITH_DOCKER" == 0 && "$DOTFILES_WITH_GNOME" == "$historical_gnome" ]]
+        [[ "$DOTFILES_WITH_STM32" == "$((schema == 4))" ]]
+        [[ "$(dotfiles_state_gnome_summary)" == *"gnome=$historical_gnome (no autoriza cambios graficos)." ]]
+        dotfiles_state_write
+        [[ "$(head -n1 "$state")" == schema=4 ]]
+        dotfiles_state_load
+        [[ "$DOTFILES_WITH_RISCV" == 1 && "$DOTFILES_WITH_STM32" == "$((schema == 4))" ]]
+        [[ "$DOTFILES_WITH_DOCKER" == 0 && "$DOTFILES_WITH_GNOME" == "$historical_gnome" && "$DOTFILES_WITH_SSH" == 0 ]]
+        [[ "$DOTFILES_WITH_APACHE" == "$((schema >= 2))" && "$DOTFILES_WITH_AVR" == "$((schema >= 3))" ]]
+        [[ "$(stat -c %a "$state")" == 600 ]]
+    done
 done
 
 fixture 4
@@ -58,6 +62,9 @@ sed -i '/^stm32=/d' "$state"
 reject_fixture
 fixture 4
 sed -i 's/stm32=1/stm32=2/' "$state"
+reject_fixture
+fixture 4
+sed -i 's/gnome=1/gnome=2/' "$state"
 reject_fixture
 fixture 3
 printf 'stm32=1\n' >> "$state"
@@ -105,5 +112,5 @@ dotfiles_state_guard "$target"
 DOTFILES_PENDING_COMMIT="$target"
 dotfiles_state_write
 dotfiles_state_load
-[[ "$DOTFILES_PENDING_COMMIT" == "$target" && "$DOTFILES_WITH_STM32" == 1 && "$DOTFILES_WITH_AVR" == 1 ]]
+[[ "$DOTFILES_PENDING_COMMIT" == "$target" && "$DOTFILES_WITH_STM32" == 1 && "$DOTFILES_WITH_AVR" == 1 && "$DOTFILES_WITH_GNOME" == 1 ]]
 printf 'Estado: formatos 1–4, validación y migración con respaldo verificados.\n'

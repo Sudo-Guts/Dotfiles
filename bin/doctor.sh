@@ -56,7 +56,8 @@ fi
 log "Commit aplicado: ${DOTFILES_APPLIED_COMMIT:-ninguno}"
 log "Módulos seleccionados: ${DOTFILES_SELECTED_MODULES[*]}"
 if (( DOTFILES_WITH_STM32 )); then log "STM32: selección conservada para su rama independiente."; fi
-log "GNOME: integración automática cuando hay una sesión GNOME activa"
+log "GNOME: capacidad gráfica independiente de Core; perfil gráfico no implementado."
+log "$(dotfiles_state_gnome_summary)"
 if dotfiles_module_enabled avr; then
     if command -v avr-gcc >/dev/null &&
        ! printf '#include <avr/io.h>\n' | avr-gcc -mmcu=atmega328p -E -x c - >/dev/null 2>&1; then
@@ -66,15 +67,6 @@ fi
 if dotfiles_module_enabled docker; then
     if command -v docker >/dev/null; then
         docker compose version || pending "FALTA Docker Compose"
-    fi
-fi
-if dotfiles_module_enabled gnome; then
-    shortcut='/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/guts-kitty/'
-    schema='org.gnome.settings-daemon.plugins.media-keys'
-    if ! command -v gsettings >/dev/null ||
-       [[ "$(gsettings get "$schema" custom-keybindings)" != *"'$shortcut'"* ]] ||
-       [[ "$(gsettings get "$schema.custom-keybinding:$shortcut" binding)" != "'<Control>t'" ]]; then
-        pending "FALTA el atajo GNOME Ctrl+T para Kitty"
     fi
 fi
 if dotfiles_module_enabled zsh && command -v zsh >/dev/null; then

@@ -30,7 +30,9 @@ dotfiles_module_enabled() {
     local name="$1" variable
     case "${DOTFILES_MODULE_KIND[$name]:-}" in
         core) return 0 ;;
-        gnome) [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]] ;;
+        # Capacidad reservada para Desktop. No pertenece a la seleccion
+        # de Core ni se activa por sesion, flags o estado historico.
+        gnome) return 1 ;;
         optional)
             variable="DOTFILES_WITH_${name^^}"
             [[ "${!variable:-0}" == 1 ]] ;;
@@ -51,8 +53,7 @@ dotfiles_modules_select() {
     export DOTFILES_NVIM_MODULES="${DOTFILES_SELECTED_MODULES[*]}"
 }
 
-# Aplicar solicitudes en memoria. Conserva la seleccion historica y el
-# comportamiento automatico de GNOME hasta la intervencion C2.
+# Aplicar solicitudes en memoria sin alterar el estado historico de GNOME.
 dotfiles_modules_request() {
     local module
     for module in "$@"; do
@@ -60,9 +61,6 @@ dotfiles_modules_request() {
             die "Modulo opcional desconocido: $module"
         printf -v "DOTFILES_WITH_${module^^}" '%s' 1
     done
-    if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]]; then
-        DOTFILES_WITH_GNOME=1
-    fi
     dotfiles_modules_select
 }
 

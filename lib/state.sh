@@ -14,6 +14,8 @@ dotfiles_state_load() {
     DOTFILES_PENDING_COMMIT=""
     DOTFILES_WITH_RISCV=0
     DOTFILES_WITH_DOCKER=0
+    # Campo gnome de los esquemas 1-4: dato historico, nunca una seleccion
+    # de Desktop. Conservar su valor al instalar, actualizar o migrar.
     DOTFILES_WITH_GNOME=0
     DOTFILES_WITH_APACHE=0
     DOTFILES_WITH_SSH=0
@@ -66,6 +68,16 @@ dotfiles_state_load() {
     fi
 }
 
+# Solo informar el valor leido: incluso 1 puede proceder de una sesion
+# detectada por una version antigua. No comprobar disponibilidad grafica.
+dotfiles_state_gnome_summary() {
+    if [[ -f "$DOTFILES_STATE_FILE" ]]; then
+        printf 'Estado historico GNOME: gnome=%s (no autoriza cambios graficos).\n' "$DOTFILES_WITH_GNOME"
+    else
+        printf 'Estado historico GNOME: sin estado previo (gnome=0 por defecto; no autoriza cambios graficos).\n'
+    fi
+}
+
 dotfiles_state_lock() {
     require_command flock
     mkdir -p -- "$DOTFILES_STATE_DIR"
@@ -86,6 +98,7 @@ dotfiles_state_write() {
     local temporary
     temporary="$(umask 077; mktemp -- "$DOTFILES_STATE_DIR/.install.state.XXXXXX")"
     # Compartir el formato con la rama STM32 conserva también su selección.
+    # gnome se vuelve a escribir sin inferirlo de la sesion actual.
     if ! printf 'schema=4\napplied_commit=%s\npending_commit=%s\nriscv=%s\ndocker=%s\ngnome=%s\napache=%s\nssh=%s\navr=%s\nstm32=%s\n' \
         "$DOTFILES_APPLIED_COMMIT" "$DOTFILES_PENDING_COMMIT" "$DOTFILES_WITH_RISCV" \
         "$DOTFILES_WITH_DOCKER" "$DOTFILES_WITH_GNOME" "$DOTFILES_WITH_APACHE" "$DOTFILES_WITH_SSH" "$DOTFILES_WITH_AVR" "$DOTFILES_WITH_STM32" > "$temporary"; then

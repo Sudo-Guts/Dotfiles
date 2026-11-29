@@ -33,7 +33,9 @@ class InstallationTests(unittest.TestCase):
         self.executable("apt-get", "exit 97\n")
         self.executable("dpkg-query", "exit 97\n")
         self.executable("sudo", "exit 97\n")
-        self.executable("gsettings", "exit 97\n")
+        self.graphics_log = self.base / "graphics.log"
+        self.env["TEST_GRAPHICS_LOG"] = str(self.graphics_log)
+        self.executable("gsettings", 'printf "%s\\n" "$*" >> "$TEST_GRAPHICS_LOG"\nexit 97\n')
 
     def invoke(self, command, check=True, **environment):
         result = subprocess.run(command, cwd=ROOT, env=self.env | environment, text=True, capture_output=True)
@@ -52,7 +54,7 @@ class InstallationTests(unittest.TestCase):
     def git(self, repo, *arguments):
         return self.invoke([GIT, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-C", str(repo), *arguments])
 
-    def repository(self, stubs=True):
+    def repository(self, stubs=True, stub_doctor=True):
         repo = self.base / "repository"
         repo.mkdir()
         for name in ("bin", "lib", "setup", "config"):
@@ -62,7 +64,8 @@ class InstallationTests(unittest.TestCase):
         if stubs:
             for module in (repo / "setup/modules").glob("*.sh"):
                 module.write_text('#!/usr/bin/env bash\nset -eu\nname="${0##*/}"\nprintf "%s\\n" "${name%.sh}" >> "$TEST_MODULE_LOG"\n[[ "${TEST_FAIL_MODULE:-}" != "${name%.sh}" ]]\n')
-            (repo / "bin/doctor.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
+            if stub_doctor:
+                (repo / "bin/doctor.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
         self.git(repo, "init", "--quiet", "--template=", "-b", "main")
         self.git(repo, "add", ".")
         self.git(repo, "commit", "--quiet", "-m", "fixture")
@@ -100,35 +103,41 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(self.state()["avr"], "1")
         self.assertEqual(self.state()["ssh"], "1")
         self.assertEqual(self.state()["pending_commit"], "")
-        _, gnome = self.install(repo, XDG_CURRENT_DESKTOP="ubuntu:GNOME")
-        self.assertIn("gnome", gnome)
-        self.assertLess(gnome.index("kitty"), gnome.index("gnome"))
+        # C2: cambiar de sesion no cambia la seleccion ni el estado gnome.
+        result, gnome = self.install(repo, "--with-gnome", XDG_CURRENT_DESKTOP="ubuntu:GNOME",
+                                    XDG_SESSION_TYPE="wayland", TEST_FAIL_MODULE="gnome")
+        self.assertEqual(gnome, repeated)
+        self.assertEqual(self.state()["gnome"], "0")
+        self.assertIn("--with-gnome es un alias histórico sin efecto", result.stdout)
+        self.assertFalse(self.graphics_log.exists())
 
     def test_legacy_states_keep_selections(self):
         repo = self.repository()
         path = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
         path.parent.mkdir(parents=True)
         for schema in range(1, 5):
-            with self.subTest(schema=schema):
-                text = f"schema={schema}\napplied_commit=\npending_commit=\nriscv=1\ndocker=0\ngnome=1\n"
-                if schema >= 2:
-                    text += "apache=1\nssh=0\n"
-                if schema >= 3:
-                    text += "avr=1\n"
-                if schema >= 4:
-                    text += "stm32=1\n"
-                path.write_text(text)
-                _, modules = self.install(repo)
-                state = self.state()
-                self.assertEqual(state["schema"], "4")
-                self.assertEqual(state["riscv"], "1")
-                self.assertEqual(state["gnome"], "1")
-                self.assertEqual(state["stm32"], str(int(schema == 4)))
-                self.assertEqual(state["avr"], str(int(schema >= 3)))
-                self.assertEqual(state["apache"], str(int(schema >= 2)))
-                self.assertIn("riscv", modules)
-                self.assertNotIn("gnome", modules)
-                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            for historical in (0, 1):
+                with self.subTest(schema=schema, gnome=historical):
+                    text = f"schema={schema}\napplied_commit=\npending_commit=\nriscv=1\ndocker=0\ngnome={historical}\n"
+                    if schema >= 2:
+                        text += "apache=1\nssh=0\n"
+                    if schema >= 3:
+                        text += "avr=1\n"
+                    if schema >= 4:
+                        text += "stm32=1\n"
+                    path.write_text(text)
+                    _, modules = self.install(repo, "--with-gnome", XDG_CURRENT_DESKTOP="ubuntu:GNOME",
+                                              XDG_SESSION_TYPE="wayland", TEST_FAIL_MODULE="gnome")
+                    state = self.state()
+                    self.assertEqual(state["schema"], "4")
+                    self.assertEqual(state["riscv"], "1")
+                    self.assertEqual(state["gnome"], str(historical))
+                    self.assertEqual(state["stm32"], str(int(schema == 4)))
+                    self.assertEqual(state["avr"], str(int(schema >= 3)))
+                    self.assertEqual(state["apache"], str(int(schema >= 2)))
+                    self.assertTrue({"kitty", "cpp", "python", "hdl", "nvim-tools", "riscv"}.issubset(modules))
+                    self.assertNotIn("gnome", modules)
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_interrupted_install_can_resume(self):
         repo = self.repository()
@@ -152,19 +161,24 @@ class InstallationTests(unittest.TestCase):
     def check_update_from_upstream(self):
         repo = self.repository()
         self.install(repo, "--with-apache", "--with-riscv")
-        self.git(repo, "switch", "--quiet", "-c", "upstream")
-        (repo / "README.fixture").write_text("nueva revisión\n")
-        self.git(repo, "add", ".")
-        self.git(repo, "commit", "--quiet", "-m", "new revision")
-        expected = self.git(repo, "rev-parse", "HEAD").stdout.strip()
-        self.git(repo, "switch", "--quiet", "main")
-        self.git(repo, "config", "branch.main.remote", ".")
-        self.git(repo, "config", "branch.main.merge", "refs/heads/upstream")
+        expected = self.advance_fixture_upstream(repo, "upstream")
         self.module_log.unlink()
         self.invoke(["bash", str(repo / "bin/dotfiles"), "update"])
         self.assertEqual(self.state()["applied_commit"], expected)
         self.assertEqual(self.state()["pending_commit"], "")
         self.assertTrue({"apache", "riscv", "hdl", "python"}.issubset(self.module_log.read_text().splitlines()))
+
+    def advance_fixture_upstream(self, repo, branch):
+        # Solo se crean ramas/commits en este repositorio temporal.
+        self.git(repo, "switch", "--quiet", "-c", branch)
+        (repo / "README.fixture").write_text(f"nueva revision {branch}\n")
+        self.git(repo, "add", ".")
+        self.git(repo, "commit", "--quiet", "-m", "new revision")
+        expected = self.git(repo, "rev-parse", "HEAD").stdout.strip()
+        self.git(repo, "switch", "--quiet", "main")
+        self.git(repo, "config", "branch.main.remote", ".")
+        self.git(repo, "config", "branch.main.merge", f"refs/heads/{branch}")
+        return expected
 
     def test_manifest_rejects_dependency_out_of_order(self):
         repo = self.repository()
@@ -177,10 +191,12 @@ class InstallationTests(unittest.TestCase):
         self.invoke(["bash", str(repo / "bin/dotfiles"), "help"])
         self.invoke(["bash", str(repo / "bin/dotfiles"), "link"])
 
-    def test_doctor_only_requires_selected_components(self):
-        repo = self.repository(stubs=False)
+    def prepare_doctor_fixture(self, repo):
         rows = [line.split("|") for line in (repo / "setup/modules.conf").read_text().splitlines() if line and not line.startswith("#")]
-        commands = {command.split(":", 1)[0] for row in rows for command in row[3].split()}
+        # Conservar gsettings como guardia de llamadas graficas, nunca como
+        # herramienta falsa exitosa que oculte una dependencia de doctor.
+        commands = {command.split(":", 1)[0] for row in rows if row[1] != "gnome" for command in row[3].split()}
+        commands.discard("git")
         for name in commands:
             self.executable(name, '''source "$TEST_VERSIONS"
 case "${0##*/}" in
@@ -190,13 +206,7 @@ case "${0##*/}" in
     tree-sitter) printf 'tree-sitter %s\\n' "$TREE_SITTER_VERSION" ;;
 esac
 ''')
-        for row in rows:
-            if row[0] == "avr":
-                row[3] = "dotfiles-test-avr-absent"
-        (repo / "setup/modules.conf").write_text("\n".join("|".join(row) for row in rows) + "\n")
-        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
-        state.parent.mkdir(parents=True)
-        state.write_text("schema=4\napplied_commit=\npending_commit=\nriscv=0\ndocker=0\ngnome=0\napache=0\nssh=0\navr=0\nstm32=0\n")
+        self.env["TEST_VERSIONS"] = str(repo / "setup/versions.sh")
         font = Path(self.env["XDG_DATA_HOME"]) / "fonts/IosevkaNerdFont"
         font.mkdir(parents=True)
         version = self.shell('source "$1/setup/versions.sh"; printf "%s" "$NERD_FONT_VERSION"').stdout
@@ -205,6 +215,18 @@ esac
         lazy = Path(self.env["XDG_DATA_HOME"]) / "nvim/lazy/lazy.nvim/lua/lazy"
         lazy.mkdir(parents=True)
         (lazy / "init.lua").touch()
+        return rows
+
+    def test_doctor_only_requires_selected_components(self):
+        repo = self.repository(stubs=False)
+        rows = self.prepare_doctor_fixture(repo)
+        for row in rows:
+            if row[0] == "avr":
+                row[3] = "dotfiles-test-avr-absent"
+        (repo / "setup/modules.conf").write_text("\n".join("|".join(row) for row in rows) + "\n")
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
+        state.parent.mkdir(parents=True)
+        state.write_text("schema=4\napplied_commit=\npending_commit=\nriscv=0\ndocker=0\ngnome=0\napache=0\nssh=0\navr=0\nstm32=0\n")
         self.invoke(["bash", str(repo / "bin/dotfiles"), "link"])
         environment = dict(DOTFILES_DOCTOR_ALLOW_PENDING="1", TEST_VERSIONS=str(repo / "setup/versions.sh"))
         result = self.invoke(["bash", str(repo / "bin/doctor.sh")], **environment)
@@ -216,6 +238,105 @@ esac
         result = self.invoke(["bash", str(repo / "bin/doctor.sh")], check=False, **environment)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FALTA dotfiles-test-avr-absent", result.stdout)
+
+    def isolated_core_fixture(self):
+        # CLI, manifiesto, bloqueo, estado, enlaces, Git y doctor reales.
+        # Solo se sustituyen los instaladores de modulos y las herramientas.
+        repo = self.repository(stubs=True, stub_doctor=False)
+        self.prepare_doctor_fixture(repo)
+        self.executable("getconf", 'printf "glibc 2.39\\n"\n')
+        self.executable("uname", 'printf "x86_64\\n"\n')
+        self.executable("git", f'exec "{GIT}" "$@"\n')
+        for name in ("bash", "dirname", "basename", "realpath", "stat", "readlink", "flock",
+                     "mktemp", "mkdir", "cp", "mv", "ln", "rmdir", "rm", "find", "grep",
+                     "sed", "sort", "head", "tar", "cat", "awk"):
+            if not (self.bin / name).exists():
+                (self.bin / name).symlink_to(shutil.which(name))
+        # No hay acceso al gsettings, gnome-shell ni bus grafico del host.
+        self.env["PATH"] = str(self.bin)
+        self.env["DBUS_SESSION_BUS_ADDRESS"] = ""
+        self.env["XDG_RUNTIME_DIR"] = str(self.base / "no-runtime")
+        self.env["TEST_FAIL_MODULE"] = "gnome"
+        return repo
+
+    def test_install_update_and_real_doctor_ignore_graphical_session(self):
+        repo = self.isolated_core_fixture()
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
+        state.parent.mkdir(parents=True)
+        preferences = Path(self.env["XDG_CONFIG_HOME"]) / "dconf/user"
+        preferences.parent.mkdir(parents=True)
+        preferences.write_bytes(b"atajos ajenos y guts-kitty personalizado\n")
+        original = (preferences.read_bytes(), preferences.stat().st_mtime_ns, preferences.stat().st_mode)
+        sessions = (
+            ("wayland", "ubuntu:GNOME", "wayland", "wayland-0", "", ""),
+            ("x11", "GNOME", "x11", "", ":0", ""),
+            ("tty", "", "tty", "", "", ""),
+            ("ssh", "", "", "", "", "fixture"),
+            ("ambiguous", "NOTGNOME", "wayland", "wayland-0", "", ""),
+        )
+        core = {"kitty", "cpp", "python", "hdl", "nvim-tools"}
+        for index, gsettings in enumerate(("no funcional", "ausente")):
+            if gsettings == "ausente":
+                (self.bin / "gsettings").unlink()
+                self.assertIsNone(shutil.which("gsettings", path=self.env["PATH"]))
+            for number, (label, desktop, session_type, wayland, display, ssh) in enumerate(sessions):
+                # Alternar los dos valores en cada modo de GSettings; la
+                # matriz de plan cubre todas las combinaciones.
+                historical = (index + number) % 2
+                with self.subTest(session=label, gsettings=gsettings, historical=historical):
+                    head = self.git(repo, "rev-parse", "HEAD").stdout.strip()
+                    state.write_text(
+                        f"schema=4\napplied_commit={head}\npending_commit=\nriscv=1\ndocker=1\n"
+                        f"gnome={historical}\napache=1\nssh=1\navr=1\nstm32=1\n"
+                    )
+                    environment = dict(XDG_CURRENT_DESKTOP=desktop, XDG_SESSION_TYPE=session_type,
+                                       WAYLAND_DISPLAY=wayland, DISPLAY=display, SSH_CONNECTION=ssh)
+                    options = ("--with-gnome",) if historical == 0 else ()
+                    result, modules = self.install(repo, *options, **environment)
+                    self.assertTrue(core.union({"riscv", "docker", "apache", "ssh", "avr"}).issubset(modules))
+                    self.assertEqual(modules[-1], "nvim-tools")
+                    self.assertNotIn("gnome", modules)
+                    if options:
+                        self.assertIn("--with-gnome es un alias histórico sin efecto", result.stdout)
+                    self.assertIn("Comprobación terminada: 0 pendientes", result.stdout)
+                    expected = self.advance_fixture_upstream(repo, f"upstream-{index}-{number}")
+                    self.module_log.unlink()
+                    # Siempre pasar el alias en update, incluido el reinicio
+                    # sobre la revision nueva. No puede activar el modulo.
+                    result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update", "--with-gnome"], **environment)
+                    self.assertIn("--with-gnome es un alias histórico sin efecto", result.stdout)
+                    self.assertEqual(self.module_log.read_text().splitlines(), modules)
+                    self.assertEqual(self.state()["applied_commit"], expected)
+                    self.assertEqual(self.state()["pending_commit"], "")
+                    self.assertEqual(self.state()["gnome"], str(historical))
+                    for key in ("riscv", "docker", "apache", "ssh", "avr", "stm32"):
+                        self.assertEqual(self.state()[key], "1")
+                    diagnostic = self.invoke(["bash", str(repo / "bin/dotfiles"), "doctor"], **environment).stdout
+                    self.assertIn("Comprobación terminada: 0 pendientes", diagnostic)
+                    self.assertIn(f"Estado historico GNOME: gnome={historical}", diagnostic)
+                    self.assertIn("perfil gráfico no implementado", diagnostic)
+                    self.assertNotIn("gsettings", diagnostic)
+                    selected = next(line for line in diagnostic.splitlines() if "Módulos seleccionados:" in line).split()
+                    self.assertTrue(core.issubset(selected))
+                    self.assertNotIn("gnome", selected)
+                    self.assertFalse(self.graphics_log.exists(), "Se accedio a GSettings")
+                    self.assertEqual((preferences.read_bytes(), preferences.stat().st_mtime_ns, preferences.stat().st_mode), original)
+
+    def test_real_core_doctor_failure_still_prevents_applied_commit(self):
+        repo = self.isolated_core_fixture()
+        (self.bin / "ghdl").unlink()
+        environment = dict(XDG_CURRENT_DESKTOP="ubuntu:GNOME", XDG_SESSION_TYPE="wayland")
+        result, modules = self.install(repo, "--with-gnome", check=False, **environment)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("gnome", modules)
+        self.assertIn("FALTA ghdl", result.stdout)
+        self.assertEqual(self.state()["applied_commit"], "")
+        self.assertEqual(self.state()["pending_commit"], self.git(repo, "rev-parse", "HEAD").stdout.strip())
+        self.executable("ghdl", "exit 0\n")
+        self.install(repo, **environment)
+        self.assertEqual(self.state()["pending_commit"], "")
+        self.assertEqual(self.state()["applied_commit"], self.git(repo, "rev-parse", "HEAD").stdout.strip())
+        self.assertFalse(self.graphics_log.exists())
 
     def test_apt_install_skips_available_packages(self):
         repo = self.repository(stubs=False)

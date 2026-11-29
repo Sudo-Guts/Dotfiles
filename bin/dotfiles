@@ -20,7 +20,7 @@ Opciones de install, update y plan:
   --with-avr       AVR-GCC, AVR-LibC, Binutils AVR y AVRDUDE.
   --with-riscv     Toolchain bare-metal, GDB multiarch y QEMU.
   --with-docker    Docker, sin cambiar los grupos del usuario.
-  --with-gnome     Alias de compatibilidad: la integración GNOME ya es automática.
+  --with-gnome     Alias histórico sin efecto; no aplica preferencias gráficas.
   --with-apache    Servidor web Apache mediante APT.
   --with-ssh       Servidor OpenSSH mediante APT.
   --change-shell   Solo install: cambia el shell predeterminado a Zsh.
@@ -30,7 +30,8 @@ Opciones de install, update y plan:
 plan acepta las opciones de install, pero no aplica cambios, solicita sudo,
 actualiza índices ni consulta el remoto. Los candidatos son locales.
 La instalación base incluye C/C++, Python, Verilog/SystemVerilog y VHDL.
-En sesiones GNOME configura Ctrl+T para Kitty de forma automática.
+GNOME es independiente de Core; el perfil gráfico todavía no está implementado.
+La personalización gráfica se gestionará mediante una operación explícita.
 Serie se instala por defecto para explorar el grafo Git con glpick.
 Los destinos sustituidos se conservan en <destino>.backup.XXXXXX/original.
 APT puede activar los servicios Apache y SSH al instalarlos.
@@ -43,6 +44,7 @@ original_args=("$@")
 requested_modules=()
 change_shell=0
 migrate_state=0
+gnome_alias=0
 
 case "$command_name" in
     help|--help|-h) usage; exit 0 ;;
@@ -54,7 +56,7 @@ case "$command_name" in
         for arg in "$@"; do
             case "$arg" in
                 # Se mantiene por compatibilidad con comandos existentes.
-                --with-gnome) : ;;
+                --with-gnome) gnome_alias=1 ;;
                 --with-*)
                     module="${arg#--with-}"
                     [[ "$module" =~ ^[a-z]+$ && "${DOTFILES_MODULE_KIND[$module]:-}" == optional ]] || die "Opción desconocida: $arg"
@@ -72,6 +74,10 @@ case "$command_name" in
         ;;
     *) die "Comando desconocido: $command_name. Usa dotfiles help." ;;
 esac
+
+if (( gnome_alias )); then
+    log "Aviso: --with-gnome es un alias histórico sin efecto. El perfil gráfico todavía no está implementado; se gestionará mediante una operación explícita e independiente de Core."
+fi
 
 if [[ "$command_name" == plan ]]; then
     source "$DOTFILES_ROOT/lib/state.sh"

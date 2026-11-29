@@ -37,7 +37,8 @@ protección de enlaces y respaldos sin mover las responsabilidades anteriores.
 ## Inventario de módulos
 
 El manifiesto único de módulos es `setup/modules.conf`. Cada línea declara
-nombre, selección (`core`, `gnome` u `optional`), dependencias, comandos de
+nombre, seleccion (`core`, `gnome` reservado para Desktop, u `optional`),
+dependencias, comandos de
 `doctor` y paquetes APT, separados por `|`. Se lee como datos, sin `source`
 ni `eval`. Los instaladores consumen sus paquetes con `apt_install_module`.
 
@@ -52,7 +53,7 @@ la matriz Arch y sus limitaciones estan en la documentacion de paquetes.
 Las dependencias deben aparecer antes que sus consumidores y estar activas.
 El orden explícito evita ciclos y mantiene `nvim-tools` al final, después de
 instalar también los opcionales seleccionados. `lib/modules.sh` valida el
-manifiesto y comparte la selección entre el instalador y `doctor`.
+manifiesto y comparte la seleccion entre `plan`, el instalador y `doctor`.
 `setup/manifest.sh` sigue declarando los enlaces, una responsabilidad distinta.
 
 | Selección | Módulos | Responsabilidad y dependencias |
@@ -67,7 +68,7 @@ manifiesto y comparte la selección entre el instalador y `doctor`.
 | Núcleo | `hdl` | GHDL, GTKWave e Icarus Verilog mediante APT |
 | Núcleo | `treesitter-cli` | CLI de Tree-sitter; utiliza descarga y extracción preparadas por `base` |
 | Núcleo | `nvim-tools` | Restaura plugins, instala herramientas Mason y compila parsers después de preparar Neovim, C/C++, Python, HDL y Tree-sitter CLI |
-| Según sesión | `gnome` | Configura el atajo de Kitty solo en GNOME; requiere Kitty, Python 3 y `gsettings` de esa sesión |
+| Desktop (reservado) | `gnome` | Fuera de Core; dependencias declaradas Kitty/Python, perfil no implementado |
 | `--with-avr` | `avr` | GCC/Binutils AVR, AVR-LibC, AVRDUDE y Make |
 | `--with-riscv` | `riscv` | GCC/Binutils bare-metal, GDB multiarch y QEMU mediante APT |
 | `--with-docker` | `docker` | Docker Engine, Buildx y Compose desde el repositorio oficial |
@@ -83,7 +84,7 @@ la selección a Neovim; fuera del instalador, las herramientas toman los módulo
 del núcleo del mismo manifiesto. Clangd, clang-format y ShellCheck proceden de
 APT. Las versiones de herramientas y plugins mantienen sus archivos existentes.
 
-Python 3 también ejecuta la integración GNOME y la serialización de perfiles
+Python 3 tambien ejecuta la serializacion de perfiles
 de C/C++ y HDL desde Neovim. Node/npm ejecutan e instalan Pyright. No se
 consideran dependencias prescindibles por tener instalados otros intérpretes.
 
@@ -132,7 +133,7 @@ las simulaciones de instalación no equivalen a instalar todo el sistema.
 - [x] Conservar HDL y Python en el núcleo y todos los flags existentes; no añadir `--with-hdl` ni `--with-python`.
 - [x] Seleccionar las herramientas Mason según el módulo al que pertenecen.
 - [x] Mantener el formato de estado 4 y la lectura de los formatos 1–4, incluida la selección STM32.
-- [x] Comprobar en `doctor` únicamente el núcleo, la integración GNOME activa y los opcionales seleccionados.
+- [x] Comprobar en `doctor` los componentes seleccionados; la integracion GNOME automatica de esta fase se retiro en C2.
 - [x] Evitar paquetes APT repetidos, restauraciones de plugins completos y descargas redundantes de la clave de Docker.
 
 `install` conserva los paquetes disponibles. `update` reconcilia las versiones

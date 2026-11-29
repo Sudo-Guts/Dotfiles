@@ -89,8 +89,12 @@ Admite las opciones de install, incluidas --change-shell y --migrate-state
 como previsualizacion; no ejecuta ninguna de esas operaciones. Los flags y
 selecciones persistentes se combinan con el mismo manifiesto central.
 Los estados 1 a 4 se leen sin migrarlos ni reiniciar selecciones invalidas.
-GNOME sigue siendo automatico segun la sesion, tal como en la CLI anterior;
-la separacion grafica pertenece a C2.
+Desde C2 el tipo gnome del manifiesto queda reservado para Desktop, excluido
+de la seleccion Core sin importar la sesion. Plan informa la capacidad
+grafica independiente y el valor historico de gnome por separado, sin
+comprobar GSettings, GNOME Shell, Wayland o el bus grafico. El perfil grafico
+no esta implementado. El alias --with-gnome se acepta con un aviso sin
+activar modulos ni modificar el estado.
 
 El informe indica distribucion, codename, arquitectura, gestor, rama, HEAD,
 limpieza y upstream local; modulos obligatorios/opcionales/dependencias,
@@ -121,6 +125,8 @@ completo; plan no intenta descargar los objetos faltantes.
 No crea estado, lock, cache, enlaces, respaldos, ni solicita sudo. El usuario
 normal debe tener sudo disponible para el futuro install (no se prueba su clave
 ni autorizacion). Plan no descarga ni carga la configuracion de Neovim/Zsh.
+La falta de un perfil grafico, GSettings o una sesion grafica no es un bloqueo
+ni un fallo de doctor Core. No se consulta la disponibilidad grafica en Core.
 
 Los requisitos de plataforma, seleccion, historial, rutas y ABI se comparten
 con el preflight efectivo. Install/update comprueban los bloqueos conocidos
