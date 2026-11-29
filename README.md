@@ -1,5 +1,11 @@
 # GUTS Dotfiles
 
+**Open Source Digital VLSI Development Environment** es la arquitectura
+objetivo del proyecto. La investigación de proveedores y el flujo futuro
+RTL-to-GDSII (GF180MCU primero, SKY130 después) están documentados en
+[Digital VLSI — V0](setup/VLSI.md). No se han activado módulos ASIC ni
+instaladores EDA/PDK definitivos; no existen flags `--with-asic` ni `--with-vlsi`.
+
 Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
 plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de
 validar GHDL para instalar Core. Incluye Zsh, Kitty y Neovim.
