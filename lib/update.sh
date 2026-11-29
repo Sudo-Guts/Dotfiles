@@ -16,6 +16,7 @@ dotfiles_update_validate() (
     [[ -z "$unexpected" ]] || die "Revision candidata con objeto de codigo incompatible: $unexpected"
     for file in bin/dotfiles bin/doctor.sh lib/common.sh lib/state.sh lib/update.sh lib/modules.sh lib/links.sh lib/plan.sh \
                 lib/backups.sh lib/git-config.sh lib/platform.sh lib/packages.sh lib/packages/apt.sh lib/packages/pacman.sh \
+                lib/artifacts.sh lib/archive.py setup/artifacts.conf \
                 setup/manifest.sh setup/modules.conf setup/versions.sh setup/packages/arch.conf; do
         [[ -f "$work/$file" && ! -L "$work/$file" &&
            "$(realpath -e -- "$work/$file")" == "$work/$file" ]] ||

@@ -139,6 +139,8 @@ download() {
 
     curl \
         --fail \
+        --proto "=https" \
+        --proto-redir "=https" \
         --location \
         --show-error \
         --silent \

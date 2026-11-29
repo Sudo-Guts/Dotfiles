@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# C4: catalogo fijado, payloads versionados y activadores del diario C3.
+# Solo se escribe tras verificar toda la descarga. No se adopta propiedad
+# de instalaciones anteriores por version, nombre de ruta o permisos.
+dotfiles_artifact_contract() {
+    case "$1" in
+        nvim) ART_VERSION="$NVIM_VERSION"; ART_MIN="$NVIM_MIN_VERSION"; ART_CMD=nvim; ART_EXEC=bin/nvim ;;
+        kitty) ART_VERSION="$KITTY_VERSION"; ART_MIN="$KITTY_MIN_VERSION"; ART_CMD=kitty; ART_EXEC=bin/kitty ;;
+        serie) ART_VERSION="$SERIE_VERSION"; ART_MIN="$SERIE_MIN_VERSION"; ART_CMD=serie; ART_EXEC=serie ;;
+        treesitter-cli) ART_VERSION="$TREE_SITTER_VERSION"; ART_MIN="$TREE_SITTER_MIN_VERSION"; ART_CMD=tree-sitter; ART_EXEC=tree-sitter ;;
+        fonts) ART_VERSION="$NERD_FONT_VERSION"; ART_MIN="$NERD_FONT_VERSION"; ART_CMD=""; ART_EXEC="" ;;
+        *) return 1 ;;
+    esac
+    ART_VERSION="${ART_VERSION#v}"
+}
+
+dotfiles_artifact_catalog() {
+    local module="$1" arch="$2" name version cpu url sha format root glibc size extra count=0
+    dotfiles_artifact_contract "$module" || return 1
+    [[ "$arch" == arm64 ]] && arch=aarch64
+    [[ "$arch" == x86_64 || "$arch" == aarch64 ]] || return 1
+    ART_ARCH="$arch"
+    ART_URL=""; ART_SHA=""; ART_FORMAT=""; ART_STRIP=""; ART_GLIBC=""; ART_SIZE=""
+    [[ -r "$DOTFILES_ROOT/setup/artifacts.conf" ]] || return 1
+    while IFS='|' read -r name version cpu url sha format root glibc size extra; do
+        [[ -n "$name" && "$name" != \#* ]] || continue
+        [[ "$name" == "$module" && "$version" == "$ART_VERSION" && ( "$cpu" == "$arch" || "$cpu" == any ) ]] || continue
+        [[ -z "$extra" && "$url" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ &&
+           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip ) &&
+           "$root" =~ ^[[:alnum:]_.-]+$ && ( "$glibc" == - || "$glibc" =~ ^[0-9]+\.[0-9]+$ ) &&
+           "$size" =~ ^[1-9][0-9]*$ ]] || return 1
+        ART_ARCH="$cpu"; ART_URL="$url"; ART_SHA="$sha"; ART_FORMAT="$format"; ART_STRIP="$root"; ART_GLIBC="$glibc"; ART_SIZE="$size"
+        count=$((count + 1))
+    done < "$DOTFILES_ROOT/setup/artifacts.conf"
+    (( count == 1 ))
+}
+
+dotfiles_artifact_root() {
+    local module="$1"
+    ART_ROOT="$(dotfiles_checked_destination "$DOTFILES_ARTIFACT_ROOT/$module" 1)" || die "Raiz de artefacto incompatible."
+    [[ ! -L "$ART_ROOT" && ( ! -e "$ART_ROOT" || -d "$ART_ROOT" ) ]] || die "Raiz de artefacto ajena: $ART_ROOT"
+    dotfiles_path_owner "$ART_ROOT"
+    dotfiles_path_writable_dir "$ART_ROOT"
+    local destination
+    for destination in "${DOTFILES_LINK_EFFECTIVE[@]}"; do
+        [[ "$ART_ROOT" != "$destination" && "$ART_ROOT" != "$destination/"* && "$destination" != "$ART_ROOT/"* ]] ||
+            die "Raiz de artefacto superpuesta: $ART_ROOT"
+    done
+    ART_ACTIVE="$ART_ROOT/active"
+}
+
+# strict=0: permite inspeccionar una instalacion externa existente, pero no
+# atribuye propiedad. strict=1 antes de descargar o publicar un activador.
+dotfiles_artifact_paths_preflight() {
+    local module="$1" strict="${2:-0}" i dst fingerprint
+    dotfiles_artifact_links_paths "$module"
+    dotfiles_artifact_root "$module"
+    for i in "${!DOTFILES_ARTIFACT_EFFECTIVE[@]}"; do
+        dst="${DOTFILES_ARTIFACT_EFFECTIVE[i]}"
+        if dotfiles_backup_find link "$dst"; then
+            [[ "${DOTFILES_BACKUP[object]}" == "${DOTFILES_ARTIFACT_NAMES[i]}" && "$DOTFILES_BACKUP_STATUS" == applied ]] ||
+                die "Activador con recuperacion pendiente o propiedad incompatible: $dst"
+            if [[ -L "$dst" || -e "$dst" ]]; then
+                fingerprint="$(dotfiles_object_fingerprint "$dst")" || die "No se puede verificar $dst"
+                [[ -L "$dst" && "$fingerprint" == "${DOTFILES_BACKUP[after]}" ]] ||
+                    die "Activador modificado por el usuario: $dst (respaldo $DOTFILES_BACKUP_ID)"
+            fi
+        elif [[ -L "$dst" || -e "$dst" ]]; then
+            [[ "$strict" == 0 ]] || die "Destino de artefacto ajeno o anterior a C4: $dst; no se sustituye. Conserva o migra manualmente el objeto."
+            log "Artefacto: destino externo o anterior a C4: $dst; no se adopta."
+        fi
+        if [[ "$strict" == 1 ]]; then
+            dotfiles_path_owner "$dst"
+            dotfiles_path_writable_dir "$(dirname -- "$dst")"
+        fi
+    done
+}
+
+# Un recibo local identifica una descarga previamente verificada, no es una
+# firma del proveedor ni acredita objetos ajenos al directorio de C4.
+dotfiles_artifact_receipt() {
+    local container="$1" verify="${2:-1}" extra fingerprint
+    [[ "$container" == "$ART_ROOT/"* && "$(dirname -- "$container")" == "$ART_ROOT" &&
+       -d "$container" && ! -L "$container" && -O "$container" &&
+       "$(stat -c %a -- "$container")" == 700 && -d "$container/payload" &&
+       ! -L "$container/payload" && -O "$container/payload" &&
+       -f "$container/receipt" && ! -L "$container/receipt" && -O "$container/receipt" &&
+       "$(stat -c %a -- "$container/receipt")" == 600 ]] || die "Payload o recibo ajeno/incompleto: $container"
+    local -a lines=()
+    mapfile -t lines < "$container/receipt" || die "Recibo ilegible: $container"
+    (( ${#lines[@]} == 1 )) || die "Recibo invalido: $container"
+    IFS='|' read -r RECEIPT_VERSION RECEIPT_ARCH RECEIPT_SHA RECEIPT_URL RECEIPT_FINGERPRINT extra <<< "${lines[0]}"
+    [[ -z "$extra" && "$RECEIPT_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ &&
+       "$RECEIPT_ARCH" =~ ^(x86_64|aarch64|any)$ && "$RECEIPT_SHA" =~ ^[a-f0-9]{64}$ &&
+       "$RECEIPT_URL" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ &&
+       "$RECEIPT_FINGERPRINT" =~ ^[a-f0-9]{64}$ &&
+       "$container" == "$ART_ROOT/$RECEIPT_VERSION-$RECEIPT_ARCH-$RECEIPT_SHA" ]] || die "Recibo invalido: $container"
+    if [[ "$verify" == 1 ]]; then
+        fingerprint="$(dotfiles_object_fingerprint "$container/payload")" || die "Payload ilegible: $container"
+        [[ "$fingerprint" == "$RECEIPT_FINGERPRINT" ]] || die "Payload modificado: $container; se conserva."
+    fi
+}
+
+dotfiles_artifact_active() {
+    local module="$1" verify="${2:-1}" target
+    ART_INSTALLED=""
+    [[ -L "$ART_ACTIVE" || -e "$ART_ACTIVE" ]] || return 0
+    dotfiles_backup_find link "$ART_ACTIVE" &&
+        [[ "${DOTFILES_BACKUP[object]}" == "artifact-$module-active" ]] ||
+        die "Referencia active sin propiedad C4: $ART_ACTIVE"
+    [[ -L "$ART_ACTIVE" && "$DOTFILES_BACKUP_STATUS" == applied ]] || die "Referencia active incompatible: $ART_ACTIVE"
+    target="$(readlink -- "$ART_ACTIVE")" || die "Referencia active ilegible."
+    dotfiles_artifact_receipt "$target" "$verify"
+    local arch
+    arch="$(uname -m)"
+    if [[ "$arch" == arm64 ]]; then arch=aarch64; fi
+    [[ "$RECEIPT_ARCH" == "$arch" || ( "$module" == fonts && "$RECEIPT_ARCH" == any ) ]] || die "Payload active de otra arquitectura."
+    ART_INSTALLED="$target"
+}
+
+dotfiles_artifact_status() {
+    local module="$1" verify="${2:-0}" i suffix dst src
+    dotfiles_artifact_paths_preflight "$module" 0
+    dotfiles_artifact_active "$module" "$verify"
+    if [[ -n "$ART_INSTALLED" ]]; then
+        dotfiles_artifact_contract "$module"
+        if [[ "$verify" == 1 && "$RECEIPT_VERSION" == "$ART_VERSION" ]]; then
+            dotfiles_artifact_catalog "$module" "$(uname -m)" || die "Sin entrada de integridad para $module."
+            [[ "$RECEIPT_SHA" == "$ART_SHA" && "$RECEIPT_URL" == "$ART_URL" ]] || die "Recibo no coincide con el catalogo."
+            dotfiles_artifact_abi "$module"
+        fi
+        log "$module: recibo C4 $RECEIPT_VERSION $RECEIPT_ARCH SHA-256 $RECEIPT_SHA (huella del payload $([[ "$verify" == 1 ]] && printf verificada || printf pendiente))."
+        for i in "${!DOTFILES_ARTIFACT_EFFECTIVE[@]}"; do
+            suffix="${DOTFILES_ARTIFACT_SUFFIXES[i]}"
+            [[ -n "$suffix" ]] || continue
+            dst="${DOTFILES_ARTIFACT_EFFECTIVE[i]}"
+            if [[ "$suffix" == . ]]; then src="$ART_ACTIVE/payload"; else src="$ART_ACTIVE/payload/$suffix"; fi
+            if [[ ! -L "$dst" || "$(readlink -- "$dst")" != "$src" ]]; then
+                [[ "$verify" == 0 ]] || die "Falta activador C4 correcto: $dst"
+                log "Activador pendiente: $dst"
+            fi
+        done
+    else
+        log "$module: sin recibo activo C4 (un ejecutable externo no certifica integridad)."
+    fi
+}
+
+dotfiles_artifact_version() {
+    local module="$1" binary="$2"
+    case "$module" in
+        nvim) "$binary" --version 2>/dev/null | sed -n '1s/^NVIM v//p' ;;
+        kitty|treesitter-cli) "$binary" --version 2>/dev/null | awk 'NR==1 {print $2}' ;;
+        serie) "$binary" --version 2>/dev/null | awk '$1=="serie" {print $2; exit}' ;;
+        *) return 1 ;;
+    esac
+}
+
+dotfiles_artifact_abi() {
+    local glibc library caches
+    if [[ "$ART_GLIBC" != - ]]; then
+        glibc="$(dotfiles_platform_glibc || true)"
+        [[ -n "$glibc" ]] && version_ge "$glibc" "$ART_GLIBC" ||
+            die "ABI incompatible o desconocida: $ART_URL requiere glibc $ART_GLIBC."
+    fi
+    # Fase B: una extension de Kitty x86_64 necesita GLIBCXX_3.4.29.
+    # Consultar cache del cargador, nunca cambiar bibliotecas del sistema.
+    if [[ "$1" == kitty && "$ART_ARCH" == x86_64 && "$ART_VERSION" == 0.49.1 ]]; then
+        caches="$(LC_ALL=C ldconfig -p 2>/dev/null)" || die "No se pudo verificar libstdc++ para Kitty."
+        library="$(awk '$1=="libstdc++.so.6" && /x86-64/ {print $NF; exit}' <<< "$caches")"
+        [[ -f "$library" ]] && LC_ALL=C grep -aqF 'GLIBCXX_3.4.29' "$library" ||
+            die "Kitty requiere GLIBCXX_3.4.29; revisa el proveedor nativo con Workstation."
+    fi
+}
+
+dotfiles_artifact_payload_check() {
+    local module="$1" payload="$2" expected="$3" arch="$4" observed
+    if [[ "$module" == fonts ]]; then
+        [[ -n "$(find "$payload" -type f \( -name '*.ttf' -o -name '*.otf' \) -print -quit)" ]] ||
+            die "El artefacto no contiene fuentes."
+        return 0
+    fi
+    [[ -f "$payload/$ART_EXEC" && ! -L "$payload/$ART_EXEC" && -x "$payload/$ART_EXEC" ]] ||
+        die "El artefacto no contiene un ejecutable valido: $ART_EXEC"
+    python3 "$DOTFILES_ROOT/lib/archive.py" elf "$payload/$ART_EXEC" "$arch" || die "Arquitectura incompatible."
+    observed="$(dotfiles_artifact_version "$module" "$payload/$ART_EXEC")" || die "No se pudo ejecutar $module."
+    [[ "$observed" == "$expected" ]] && version_ge "$observed" "$ART_MIN" ||
+        die "$module: version inesperada $observed (se esperaba $expected)."
+    if [[ "$module" == kitty ]]; then
+        [[ -x "$payload/bin/kitten" && ! -L "$payload/bin/kitten" && -f "$payload/share/icons/hicolor/256x256/apps/kitty.png" ]] ||
+            die "Paquete Kitty incompleto."
+        python3 "$DOTFILES_ROOT/lib/archive.py" elf "$payload/bin/kitten" "$arch" || die "Arquitectura kitten incompatible."
+        observed="$("$payload/bin/kitten" --version | awk 'NR==1 {print $2}')" || die "No se pudo ejecutar kitten."
+        [[ "$observed" == "$expected" ]] || die "Version kitten inesperada: $observed"
+    fi
+}
+
+# No sustituye destinos ajenos. Alias estables primero, active al final:
+# todas las actualizaciones de un grupo usan la misma referencia versionada.
+dotfiles_artifact_activate() {
+    local module="$1" container="$2" i dst src suffix
+    dotfiles_artifact_paths_preflight "$module" 1
+    for i in "${!DOTFILES_ARTIFACT_EFFECTIVE[@]}"; do
+        dst="${DOTFILES_ARTIFACT_EFFECTIVE[i]}"
+        suffix="${DOTFILES_ARTIFACT_SUFFIXES[i]}"
+        if [[ -z "$suffix" ]]; then src="$container"
+        elif [[ "$suffix" == . ]]; then src="$ART_ACTIVE/payload"
+        else src="$ART_ACTIVE/payload/$suffix"; fi
+        if [[ -L "$dst" && "$(readlink -- "$dst")" == "$src" ]]; then continue; fi
+        # Revalidar inmediatamente antes de la publicacion de cada enlace.
+        dotfiles_artifact_paths_preflight "$module" 1
+        dotfiles_link_publish "${DOTFILES_ARTIFACT_NAMES[i]}" "$src" "$dst" artifact 1
+    done
+}
+
+dotfiles_artifact_install() (
+    local module="$1" current="" external="" arch container stage="" archive payload fingerprint
+    dotfiles_artifact_contract "$module" || die "Artefacto desconocido."
+    dotfiles_state_paths
+    dotfiles_artifact_paths_preflight "$module" 0
+    dotfiles_state_lock paths
+    dotfiles_backups_require_ready
+    export DOTFILES_OPERATION="${DOTFILES_OPERATION:-install}"
+    if [[ -z "${DOTFILES_OPERATION_COMMIT:-}" && -e "$DOTFILES_ROOT/.git" ]]; then
+        DOTFILES_OPERATION_COMMIT="$(dotfiles_git_read rev-parse --verify HEAD 2>/dev/null || true)"
+        export DOTFILES_OPERATION_COMMIT
+    fi
+    dotfiles_artifact_paths_preflight "$module" 0
+    dotfiles_artifact_active "$module"
+    if [[ -n "$ART_INSTALLED" ]]; then
+        current="$RECEIPT_VERSION"
+        if binary_satisfies "$current" "$ART_MIN" "$ART_VERSION"; then
+            if [[ "$current" == "$ART_VERSION" ]]; then
+                dotfiles_artifact_catalog "$module" "$(uname -m)" || die "Sin entrada de integridad para $module $current."
+                [[ "$RECEIPT_SHA" == "$ART_SHA" && "$RECEIPT_URL" == "$ART_URL" ]] || die "Recibo no coincide con el catalogo actual."
+                dotfiles_artifact_abi "$module"
+            fi
+            dotfiles_artifact_payload_check "$module" "$ART_INSTALLED/payload" "$current" "$RECEIPT_ARCH"
+            dotfiles_artifact_activate "$module" "$ART_INSTALLED"
+            log "$module $current verificado localmente; se conserva el payload C4."
+            exit 0
+        fi
+    else
+        if [[ "$module" == fonts ]]; then
+            external="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont"
+            if [[ -d "$external" && ! -L "$external" && -f "$external/.version" && ! -L "$external/.version" &&
+                  -n "$(find "$external" -type f \( -name '*.ttf' -o -name '*.otf' \) -print -quit)" ]]; then
+                current="$(cat "$external/.version")"
+            fi
+        else
+            external="$(type -P "$ART_CMD" || true)"
+            if [[ -n "$external" ]]; then current="$(dotfiles_artifact_version "$module" "$external" || true)"; fi
+        fi
+        if [[ -n "$current" ]] && binary_satisfies "$current" "$ART_MIN" "$ART_VERSION"; then
+            log "$module $current externo/anterior a C4: compatible por version, integridad no certificada; se conserva."
+            exit 0
+        fi
+    fi
+    dotfiles_artifact_paths_preflight "$module" 1
+    arch="$(uname -m)"
+    dotfiles_artifact_catalog "$module" "$arch" || die "Sin artefacto con integridad fijada para $module $ART_VERSION $arch."
+    dotfiles_artifact_abi "$module"
+    container="$ART_ROOT/$ART_VERSION-$ART_ARCH-$ART_SHA"
+    if [[ -e "$container" || -L "$container" ]]; then
+        dotfiles_artifact_receipt "$container"
+        [[ "$RECEIPT_URL" == "$ART_URL" ]] || die "Origen del recibo distinto del catalogo."
+        dotfiles_artifact_payload_check "$module" "$container/payload" "$ART_VERSION" "$ART_ARCH"
+    else
+        require_command python3
+        mkdir -p -- "$ART_ROOT"
+        stage="$(umask 077; mktemp -d -- "$ART_ROOT/.stage.XXXXXX")" || die "No se pudo preparar el artefacto."
+        trap 'if [[ -n "$stage" ]]; then rm -rf -- "$stage"; fi' EXIT
+        archive="$stage/download"
+        payload="$stage/payload"
+        mkdir -- "$payload"
+        log "Descargando $module $ART_VERSION ($ART_ARCH)..."
+        download "$ART_URL" "$archive" || die "Descarga incompleta; referencia anterior intacta."
+        [[ "$(stat -c %s -- "$archive")" == "$ART_SIZE" ]] &&
+            printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
+            die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
+        python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" ||
+            die "Archivo de $module incompatible; referencia anterior intacta."
+        dotfiles_artifact_payload_check "$module" "$payload" "$ART_VERSION" "$ART_ARCH"
+        if [[ "$module" == kitty ]]; then
+            [[ ! -e "$payload/guts-kitty.desktop" && ! -L "$payload/guts-kitty.desktop" ]] || die "Lanzador inesperado en paquete."
+            python3 "$DOTFILES_ROOT/lib/archive.py" desktop "$payload/guts-kitty.desktop" \
+                "$ART_ACTIVE/payload/bin/kitty" "$ART_ACTIVE/payload/share/icons/hicolor/256x256/apps/kitty.png"
+        elif [[ "$module" == fonts ]]; then
+            [[ ! -e "$payload/.version" && ! -L "$payload/.version" ]] || die "Marcador inesperado en paquete."
+            printf 'v%s\n' "$ART_VERSION" > "$payload/.version"
+        fi
+        rm -- "$archive"
+        fingerprint="$(dotfiles_object_fingerprint "$payload")" || die "No se pudo verificar el payload."
+        (umask 077; printf '%s|%s|%s|%s|%s\n' "$ART_VERSION" "$ART_ARCH" "$ART_SHA" "$ART_URL" "$fingerprint" > "$stage/receipt")
+        [[ ! -e "$container" && ! -L "$container" ]] || die "Aparecio un payload concurrente."
+        mv -nT -- "$stage" "$container" || die "No se pudo conservar el payload."
+        [[ ! -e "$stage" ]] || die "No se publico el payload."
+        stage=""
+        dotfiles_artifact_receipt "$container"
+    fi
+    if [[ "$module" == fonts ]]; then
+        require_command fc-cache
+        fc-cache -f "$container/payload" || die "No se pudo preparar la cache; referencia anterior intacta."
+    fi
+    dotfiles_artifact_activate "$module" "$container"
+    log "$module $ART_VERSION instalado (SHA-256 $ART_SHA)."
+)

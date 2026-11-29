@@ -1,0 +1,68 @@
+# C4: artefactos externos
+
+El catalogo `setup/artifacts.conf` fija version, arquitectura, URL HTTPS,
+SHA-256, formato, raiz, minima glibc conocida y bytes comprimidos. Se eligieron
+los digests de la API de releases de los proyectos oficiales (Neovim, Kitty,
+Serie y Tree-sitter) y la lista SHA-256.txt de la release Nerd Fonts v3.4.0.
+Consulta: 29 de noviembre de 2026. Iosevka.tar.xz tiene el mismo contenido
+publicado que Iosevka.zip y reduce la descarga a 84,492,780 bytes. Sus fuentes
+ocupan aproximadamente 1.09 GB sin comprimir. Las versiones objetivo de
+versions.sh no cambian; un override que requiera otra descarga necesita
+otra entrada de integridad aprobada. GitHub permite reemplazar releases; el
+hash fijado en este repo impide aceptar bytes nuevos sin revision del catalogo.
+Esto verifica integridad de distribucion, no una compilacion bit a bit.
+No se afirma verificar firmas GPG ni attestations de los compiladores.
+
+El helper usa Python 3 (ya incluido en base), tar/zip de la biblioteca estandar,
+SHA-256 y los helpers de C3. Se verifica tamaño/hash antes de extraer; se
+rechazan nombres ascendentes/absolutos, entradas duplicadas, padres no
+directorio, objetos especiales, permisos privilegiados y enlaces no internos.
+Se extrae a un directorio privado vacio; limite 20,000 entradas y 4 GiB de
+contenido regular. Solo luego se comprueba ELF, arquitectura, versiones y
+las restricciones ABI conocidas. Kitty tambien verifica kitten y el icono;
+en x86_64 se comprueba la disponibilidad de GLIBCXX_3.4.29 mediante la cache
+del cargador. ARM64 tiene hashes fijados pero no certificacion funcional/ABI.
+
+## Propiedad y activacion
+
+Cada descarga verificada se conserva en
+`~/.local/opt/dotfiles-artifacts/<modulo>/<version>-<arch>-<sha256>/`,
+con subdirectorio payload y recibo privado version|arch|sha256|URL|huella.
+La huella local usa identidad y contenido segun C3. No es una firma del
+proveedor ni protege contra un usuario malicioso con el mismo UID.
+Se publica sin clobber desde un temporal hermano. La referencia `active`
+selecciona el contenedor. Los enlaces de binarios y fuentes apuntan a esa
+referencia; para Kitty el lanzador y ambos binarios tambien. Se preparan
+primero aliases y se cambia `active` al final; en fuentes se prepara la
+cache del payload antes de activar. No se requiere sesion grafica.
+
+- No se sustituye directorio, fichero o enlace preexistente sin registro
+  C3 del activador. Una herramienta externa compatible por version puede
+  conservarse sin atribuirle integridad ni propiedad. Las fuentes anteriores
+  se conservan por su marcador compatible, no como payload certificado.
+- Si la ruta antigua es incompatible, hay que mover/conservar el objeto
+  manualmente tras revisarlo; no se lo elimina ni adopta automaticamente.
+- Fallos de descarga, archivo, ABI y version preceden a la activacion.
+  Si falla el movimiento del activador, C3 intenta devolver el anterior si
+  sigue siendo seguro; de otro modo conserva su registro pendiente.
+- Cada activador utiliza un registro `link` del mismo indice C3. Consulta
+  `dotfiles backups`, `dotfiles restore <id> --dry-run` y `restore <id>`.
+  Restaurar el activador `artifact-<modulo>-active` recupera la referencia
+  anterior; los payloads versionados quedan conservados. Una primera
+  instalacion interrumpida puede dejar aliases sin active o payloads listos
+  no activos; reintenta despues de resolver registros pendientes. No es una
+  transaccion atomica global ni elimina automaticamente versiones anteriores.
+- Plan muestra catalogo y recibos sin descargar/ejecutar binarios ni escribir.
+  Doctor verifica la huella del payload activo y sus enlaces; los modulos
+  verifican de nuevo antes de reutilizarlo. No se instala glibc ajena.
+
+Kitty genera un lanzador dentro de su payload, con escape Desktop Entry del
+ejecutable absoluto (incluidos espacios), y un enlace registrado a
+`${XDG_DATA_HOME:-$HOME/.local/share}/applications/kitty.desktop`. No modifica
+un lanzador preexistente ajeno (incluido el heredado de C2/C3), ni GSettings,
+dconf o preferencias GNOME. La antigua instalacion ~/.local/kitty.app se deja
+intacta cuando se conserva como compatible. `dotfiles link` sigue limitado
+a los enlaces de configuracion: no instala estos artefactos.
+
+Se mantienen C1/C2, estado historico y bloqueo GHDL de Arch. Revision
+funcional integral en Noble y GUI real de Kitty quedan pendientes.

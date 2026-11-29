@@ -137,8 +137,9 @@ validacion de enlaces conserva la proteccion existente y verifica los padres,
 el propietario de un destino a reemplazar y su tipo. Se comprueban HOME,
 XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME y XDG_CACHE_HOME (rutas
 absolutas/ancestros utilizables), y el estado/lock existentes. El inventario
-auxiliar no prueba la propiedad logica ni la integridad de otros artefactos;
-sus reemplazos y respaldos siguen pendientes de C4. Plan no recorre el
+auxiliar no prueba la propiedad logica ni la integridad de objetos externos;
+C4 registra sus propios activadores y recibos sin adoptar los anteriores.
+Plan no recorre el
 contenido de proyectos, no crea pruebas de escritura y no adquiere un lock;
 no garantiza que el sistema permanezca igual entre plan e install. La
 validacion de un candidato remoto antes de FF se realiza en update con un
@@ -169,8 +170,8 @@ con version desconocida produce aviso de incompatibilidad del fallback:
 podria evitar la descarga si satisface el requisito; hay que verificarlo,
 no se certifica el proveedor. Trixie no tiene ese bloqueo por glibc 2.41.
 No instalar glibc ajena ni bajar la version; resolver un proveedor compatible
-en una fase autorizada. Kitty aun usa su instalador oficial existente; C4
-se encargara del proveedor verificable, no se modifica en C1.
+en una fase autorizada. Kitty usa ahora el archivo oficial verificado de
+la version fijada; ver [artefactos](ARTIFACTS.md) para el contrato C4.
 Node requiere >= 14.0.0; una version de paquete instalada asociada al comando
 que no cumpla bloquea install, que conserva paquetes instalados. Update
 puede reconciliar dependencias con el mismo backend.

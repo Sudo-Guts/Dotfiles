@@ -143,8 +143,9 @@ El perfil grafico todavia no esta implementado. El instalador interno
 directa. La futura personalizacion se aplicara mediante una operacion
 explicita, fuera de Core. No se habilita un comando desktop en esta fase.
 
-La instalacion de Kitty conserva su mecanismo anterior, incluido el
-lanzador de aplicacion; no es una aplicacion de preferencias GNOME.
+Kitty se instala desde el archivo oficial fijado por SHA-256, no mediante
+un script remoto. Su lanzador gestionado respeta XDG_DATA_HOME y usa los
+respaldos de C3; no modifica preferencias GNOME. Ver [artefactos](setup/ARTIFACTS.md).
 
 Al pasar desde una revision anterior a C2, obten primero el codigo nuevo
 en el clon de Git. La revision antigua conserva su propio comportamiento;
@@ -285,8 +286,9 @@ Los detalles de versiones y validación están en [setup/README.md](setup/README
 
 Serie forma parte de la instalación predeterminada y de `dotfiles update`.
 Se descarga el binario oficial para Linux x86_64 o ARM64, se comprueban su
-SHA-256 y versión, y se instala en `~/.local/bin/serie`. Las versiones se
-administran en `setup/versions.sh`; `dotfiles doctor` comprueba Serie.
+SHA-256 y versión, y se expone en `~/.local/bin/serie`. Las versiones se
+declaran en `setup/versions.sh`, la integridad en `setup/artifacts.conf`;
+`dotfiles doctor` comprueba Serie. Ver [artefactos](setup/ARTIFACTS.md).
 
 Dentro de un repositorio Git, ejecuta:
 

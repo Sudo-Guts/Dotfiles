@@ -2,6 +2,7 @@
 # Preflight y plan de solo lectura. Requiere common, modules, state y links.
 # No ejecuta instaladores ni herramientas encontradas en PATH.
 source "$DOTFILES_ROOT/lib/git-config.sh"
+source "$DOTFILES_ROOT/lib/artifacts.sh"
 
 dotfiles_plan_note() {
     local level="$1"
@@ -69,6 +70,7 @@ dotfiles_provider_info() {
     DOTFILES_PROVIDER_ASSET=""
     DOTFILES_PROVIDER_GLIBC=""
     DOTFILES_PROVIDER_EXTRA_ABI=""
+    DOTFILES_PROVIDER_HASH=""
     case "$arch" in
         x86_64) nvim_arch=x86_64; ts_arch=x64 ;;
         aarch64|arm64) arch=aarch64; nvim_arch=arm64; ts_arch=arm64 ;;
@@ -87,7 +89,7 @@ dotfiles_provider_info() {
             DOTFILES_PROVIDER_PACKAGE=kitty
             DOTFILES_PROVIDER_MIN="$KITTY_MIN_VERSION"
             DOTFILES_PROVIDER_TARGET="$KITTY_VERSION"
-            DOTFILES_PROVIDER_ASSET="https://sw.kovidgoyal.net/kitty/installer.sh (version-$KITTY_VERSION); C4 verificara el archivo de release"
+            DOTFILES_PROVIDER_ASSET="https://github.com/kovidgoyal/kitty/releases/tag/v${KITTY_VERSION#v}"
             if [[ "$arch" == x86_64 && "${KITTY_VERSION#v}" == 0.49.1 ]]; then
                 DOTFILES_PROVIDER_GLIBC=2.35
                 DOTFILES_PROVIDER_EXTRA_ABI="GLIBCXX_3.4.29 observado; bibliotecas dinamicas pendientes de comprobar"
@@ -112,6 +114,10 @@ dotfiles_provider_info() {
     esac
     if [[ -z "$nvim_arch" && -n "$DOTFILES_PROVIDER_TARGET" ]]; then
         DOTFILES_PROVIDER_ASSET="sin artefacto declarado para $DOTFILES_PLATFORM_ARCH"
+    elif [[ -n "$DOTFILES_PROVIDER_TARGET" ]] && dotfiles_artifact_catalog "$module" "$DOTFILES_PLATFORM_ARCH"; then
+        DOTFILES_PROVIDER_ASSET="$ART_URL; $ART_SIZE bytes"
+        DOTFILES_PROVIDER_HASH="$ART_SHA"
+        DOTFILES_PROVIDER_GLIBC="${ART_GLIBC#-}"
     fi
 }
 
@@ -119,10 +125,25 @@ dotfiles_provider_info() {
 # El binario existente puede evitar la descarga. No confundir version de
 # paquete, version no comprobable y ausencia de ejecutable.
 dotfiles_providers_preflight() {
-    local module binary current glibc candidate candidate_version
+    local module binary current glibc candidate candidate_version message
     glibc="$(dotfiles_platform_glibc || true)"
     dotfiles_plan_note INFO "glibc detectada: ${glibc:-desconocida} (getconf)"
     for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
+        if dotfiles_artifact_contract "$module"; then
+            if message="$(dotfiles_artifact_status "$module" 0 2>&1)"; then
+                if [[ "$DOTFILES_PLAN_DETAIL" == 1 ]]; then printf '%s\n' "$message"; fi
+            else
+                dotfiles_plan_note BLOQUEO "$module: $message"
+            fi
+        fi
+        if [[ "$module" == fonts ]]; then
+            if dotfiles_artifact_catalog fonts "$DOTFILES_PLATFORM_ARCH"; then
+                dotfiles_plan_note INFO "fonts: $ART_URL; SHA-256 $ART_SHA; $ART_SIZE bytes."
+            else
+                dotfiles_plan_note BLOQUEO "fonts: sin artefacto con integridad fijada para el objetivo."
+            fi
+            continue
+        fi
         dotfiles_provider_info "$module" || continue
         binary="$(type -P "$DOTFILES_PROVIDER_COMMAND" || true)"
         dotfiles_packages_binary_version "$binary" "$DOTFILES_PROVIDER_PACKAGE"
@@ -149,10 +170,18 @@ dotfiles_providers_preflight() {
             continue
         fi
         dotfiles_plan_note INFO "$module: proveedor upstream previsto: $DOTFILES_PROVIDER_ASSET; objetivo $DOTFILES_PROVIDER_TARGET"
+        if [[ -n "$DOTFILES_PROVIDER_HASH" ]]; then
+            dotfiles_plan_note INFO "$module: SHA-256 fijado $DOTFILES_PROVIDER_HASH"
+        elif [[ -z "$binary" ]] || { [[ -n "$current" ]] && ! binary_satisfies "$current" "$DOTFILES_PROVIDER_MIN" "$DOTFILES_PROVIDER_TARGET"; }; then
+            dotfiles_plan_note BLOQUEO "$module: no hay artefacto con integridad fijada para el objetivo."
+        else
+            dotfiles_plan_note AVISO "$module: sin artefacto fijado; solo conservar un ejecutable compatible comprobado."
+        fi
         if [[ -n "$current" ]] && binary_satisfies "$current" "$DOTFILES_PROVIDER_MIN" "$DOTFILES_PROVIDER_TARGET"; then
             dotfiles_plan_note OK "$module: version de paquete compatible; se preve conservar el ejecutable existente."
         elif [[ -z "$binary" || -n "$current" ]]; then
             dotfiles_plan_note PREVISTO "$module: requiere el proveedor upstream (ausente o version insuficiente)."
+            dotfiles_plan_validate dotfiles_artifact_paths_preflight "$module" 1 || true
         else
             dotfiles_plan_note AVISO "$module: ejecutable existente con version desconocida; no se puede decidir si requiere descarga sin ejecutarlo."
         fi
@@ -256,19 +285,14 @@ dotfiles_plan_paths() {
             dotfiles_plan_note BLOQUEO "Configuracion global Git incompatible; revisa el error anterior."
         fi
     fi
-    # Inventario superficial de destinos de instaladores no gestionados por
-    # manifest.sh. El reemplazo de artefactos permanece fuera de C3.
+    # Inventario superficial de destinos auxiliares y de instalaciones antiguas.
     for destination in "${ZSH:-$HOME/.oh-my-zsh}" \
         "${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}/plugins" \
-        "$HOME/.local/kitty.app" "$HOME/.local/share/applications/kitty.desktop" \
-        "$HOME/.local/opt/nvim-$NVIM_VERSION" "$HOME/.local/bin/nvim" \
-        "$HOME/.local/bin/kitty" "$HOME/.local/bin/kitten" \
-        "$HOME/.local/bin/serie" "$HOME/.local/bin/tree-sitter" "$HOME/.local/bin/fd" \
-        "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont"; do
+        "$HOME/.local/kitty.app" "$HOME/.local/opt/nvim-$NVIM_VERSION" "$HOME/.local/bin/fd"; do
         if [[ -e "$destination" || -L "$destination" ]]; then
             dotfiles_plan_note INFO "Destino auxiliar preexistente: $destination (propiedad logica no demostrada)"
             if ! message="$(dotfiles_path_owner "$destination" 2>&1)"; then
-                dotfiles_plan_note AVISO "$message (posible reemplazo por el instalador existente; C4 pendiente)"
+                dotfiles_plan_note AVISO "$message (revision de propiedad del objeto auxiliar requerida)"
             fi
         else
             dotfiles_plan_note INFO "Destino auxiliar ausente: $destination"
@@ -356,7 +380,7 @@ dotfiles_plan_packages() {
         done
     done
     dotfiles_providers_preflight
-    dotfiles_plan_note INFO "Fuentes: Iosevka Nerd Font $NERD_FONT_VERSION (Iosevka.zip); Zsh/OMZ y Lazy/Mason usan los instaladores existentes; no se ejecutaron ni consultaron redes."
+    dotfiles_plan_note INFO "Iosevka Nerd Font $NERD_FONT_VERSION (Iosevka.tar.xz); Zsh/OMZ y Lazy/Mason usan los instaladores existentes; no se ejecutaron ni consultaron redes."
     path="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont/.version"
     if [[ -f "$path" && ! -L "$path" && -r "$path" ]]; then
         font_marker=""

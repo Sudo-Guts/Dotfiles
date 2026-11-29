@@ -38,8 +38,12 @@ if [[ -d "$DOTFILES_STATE_DIR/backups" ]]; then
     ); then pending "Configuracion global Git en conflicto; revisa los respaldos."; fi
 fi
 source "$DOTFILES_ROOT/lib/modules.sh"
+source "$DOTFILES_ROOT/lib/artifacts.sh"
 dotfiles_modules_select
 for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
+    if dotfiles_artifact_contract "$module"; then
+        if ! (dotfiles_artifact_status "$module" 1); then pending "Artefacto $module: recibo o activadores incompatibles."; fi
+    fi
     commands="${DOTFILES_MODULE_COMMANDS[$module]}"
     if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman ]]; then
         dotfiles_packages_resolve_module "$module"

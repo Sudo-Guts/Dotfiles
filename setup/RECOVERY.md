@@ -208,9 +208,9 @@ procesos del usuario. Si hay conflicto, no se promete rollback automatico.
 
 Se preserva la lectura de estado 1-4. No se requieren interpretes nuevos
 para link: se usan Bash, coreutils, GNU tar/find y flock; link ahora crea el
-indice/bloqueo local si cambia objetos, pero no install.state. Los artefactos
-de Nvim/Kitty/Serie/fuentes/Tree-sitter y Oh My Zsh/Mason siguen fuera de la
-propiedad gestionada por C3 (C4/C5). No se toca GNOME, GSettings, dconf ni
+indice/bloqueo local si cambia objetos, pero no install.state. C4 extiende
+el mismo indice a activadores de Nvim/Kitty/Serie/fuentes/Tree-sitter; ver
+[artefactos](ARTIFACTS.md). No se toca GNOME, GSettings, dconf ni
 Workstation. El backup de migracion de estado existente no se convierte
 en un respaldo general restaurable por restore. Arch sigue bloqueado por
 GHDL para Core.
