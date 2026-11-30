@@ -74,8 +74,8 @@ dotfiles_backup_load() {
     case "${DOTFILES_BACKUP[kind]}" in
         link)
             [[ "${DOTFILES_BACKUP[backup]}" == /* && "${DOTFILES_BACKUP[source]}" == /* &&
-               "${DOTFILES_BACKUP[after]}" =~ ^[0-9a-f]{64}$ &&
-               ( "${DOTFILES_BACKUP[before]}" == absent || "${DOTFILES_BACKUP[before]}" =~ ^[0-9a-f]{64}$ ) ]] ||
+               "${DOTFILES_BACKUP[after]}" =~ ^(v2:)?[0-9a-f]{64}$ &&
+               ( "${DOTFILES_BACKUP[before]}" == absent || "${DOTFILES_BACKUP[before]}" =~ ^(v2:)?[0-9a-f]{64}$ ) ]] ||
                 die "Huellas o rutas de enlace invalidas: $id" ;;
         git)
             [[ "${DOTFILES_BACKUP[backup]}" == values && "${DOTFILES_BACKUP[type]}" == values &&
@@ -248,22 +248,58 @@ dotfiles_object_type() {
     fi
 }
 
-dotfiles_object_fingerprint() {
-    local path="$1" kind metadata digest special
+# v1 sin prefijo: formato historico exacto. v2: omitir exclusivamente %d
+# (volatil en Btrfs), conservar %i:%f:%u:%g:%y y el mismo tar/readlink.
+# Calcular las alternativas con una sola lectura del contenido del tar.
+# El dispositivo historico solo es argumento de la migracion explicita.
+dotfiles_object_fingerprints() {
+    local path="$1" historical="${2:-}" kind metadata stable content="" v1 v2 prior="-"
+    [[ -z "$historical" || "$historical" =~ ^(0|[1-9][0-9]{0,19})$ ]] || return 1
     kind="$(dotfiles_object_type "$path")" || return 1
-    if [[ "$kind" == absent ]]; then printf 'absent\n'; return 0; fi
+    if [[ "$kind" == absent ]]; then printf 'absent absent absent\n'; return 0; fi
     if [[ "$kind" == directory ]]; then
+        local special
         special="$(find "$path" ! -type f ! -type d ! -type l -print -quit)" || return 1
         [[ -z "$special" ]] || return 1
     fi
     metadata="$(LC_ALL=C TZ=UTC stat -c '%d:%i:%f:%u:%g:%y' -- "$path")" || return 1
+    stable="${metadata#*:}"
+    if [[ "$kind" != symlink ]]; then
+        content="$(LC_ALL=C tar --sort=name --format=gnu --numeric-owner \
+            --transform='flags=rh;s|^[^/]*|object|' -cf - -C "$(dirname -- "$path")" -- "$(basename -- "$path")" | sha256sum)" || return 1
+        content="${content%% *}"
+    fi
+    v2="$(dotfiles_object_digest "$path" "$kind" "dotfiles-object-v2:$stable" "$content")" || return 1
+    v1="$(dotfiles_object_digest "$path" "$kind" "$metadata" "$content")" || return 1
+    if [[ -n "$historical" ]]; then
+        prior="$(dotfiles_object_digest "$path" "$kind" "$historical:$stable" "$content")" || return 1
+    fi
+    [[ "$(LC_ALL=C TZ=UTC stat -c '%d:%i:%f:%u:%g:%y' -- "$path")" == "$metadata" ]] || return 1
+    printf 'v2:%s %s %s\n' "$v2" "$v1" "$prior"
+}
+
+dotfiles_object_digest() {
+    local path="$1" kind="$2" metadata="$3" content="$4" digest
     if [[ "$kind" == symlink ]]; then
         digest="$( { printf '%s\0' "$metadata"; readlink -z -- "$path"; } | sha256sum)" || return 1
-        printf '%s\n' "${digest%% *}"
-        return 0
+    else
+        digest="$(printf '%s\n%s\n' "$metadata" "$content" | sha256sum)" || return 1
     fi
-    digest="$(LC_ALL=C tar --sort=name --format=gnu --numeric-owner \
-        --transform='flags=rh;s|^[^/]*|object|' -cf - -C "$(dirname -- "$path")" -- "$(basename -- "$path")" | sha256sum)" || return 1
-    digest="$(printf '%s\n%s\n' "$metadata" "${digest%% *}" | sha256sum)" || return 1
     printf '%s\n' "${digest%% *}"
+}
+
+dotfiles_object_fingerprint() {
+    local result
+    result="$(dotfiles_object_fingerprints "$1")" || return 1
+    printf '%s\n' "${result%% *}"
+}
+
+# Lectura compatible, sin intentar dispositivos historicos en doctor/restore.
+dotfiles_object_fingerprint_for() {
+    local path="$1" expected="$2" result v2 v1
+    [[ "$expected" == absent || "$expected" =~ ^(v2:)?[0-9a-f]{64}$ ]] || return 1
+    result="$(dotfiles_object_fingerprints "$path")" || return 1
+    read -r v2 v1 _ <<< "$result"
+    if [[ "$expected" =~ ^[a-f0-9]{64}$ ]]; then printf '%s\n' "$v1"
+    else printf '%s\n' "$v2"; fi
 }

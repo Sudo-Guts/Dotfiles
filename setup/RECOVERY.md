@@ -214,3 +214,11 @@ el mismo indice a activadores de Nvim/Kitty/Serie/fuentes/Tree-sitter; ver
 Workstation. El backup de migracion de estado existente no se convierte
 en un respaldo general restaurable por restore. Arch sigue bloqueado por
 GHDL para Core.
+
+## A5.6: huellas de objetos versionadas
+
+Las nuevas huellas de enlace/archivo/directorio tienen prefijo `v2:`,
+sin el identificador volátil de dispositivo. Los hashes Git no cambian.
+Los registros v1 se leen con su algoritmo histórico; un cambio de
+dispositivo exige migración explícita con evidencia de cada objeto.
+Ver [Integridad A5.6](INTEGRITY_A56.md) para el procedimiento y límites.

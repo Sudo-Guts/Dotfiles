@@ -113,3 +113,11 @@ verificada. El despacho EDA fija PYTHONDONTWRITEBYTECODE=1 únicamente
 en el proceso hijo; la repetición real del smoke lógico, PDK y ASIC
 preservó las huellas C4. No cambia los binarios del bundle ni relaja
 la política de integridad.
+
+## A5.6: huella local de payload
+
+El campo de huella del recibo C4 admite el prefijo `v2:`, independiente
+del identificador volátil del dispositivo. Los hashes de descarga y
+catálogos permanecen intactos. La conversión explícita verifica las
+huellas anteriores de los payloads y activadores; no descarga ni
+reinstala artefactos. Ver [Integridad A5.6](INTEGRITY_A56.md).

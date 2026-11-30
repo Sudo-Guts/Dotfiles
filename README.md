@@ -9,7 +9,9 @@ OpenROAD/OpenSTA ni signoff físico** si satisface los demás requisitos.
 Estas capacidades siguen diferidas; los gates físicos no cambian y ORFS
 queda experimental, sin instalación automática. Esto no certifica una
 instalación integral real en Noble ni un flujo RTL-to-GDSII validado.
-Consulta la [guía de instalación y migración](setup/CORE_INSTALLATION_RELEASE.md)
+Para Core ya instalado y afectado por el cambio de dispositivo tras
+reinicio Btrfs, sigue [A5.6: integridad C3/C4](setup/INTEGRITY_A56.md),
+sin reinstalar. Consulta la [guía de instalación y migración](setup/CORE_INSTALLATION_RELEASE.md)
 y ejecuta `dotfiles plan` antes de aplicar. La
 [guía del laboratorio físico](setup/CORE_COMPLETION.md) conserva las pruebas
 y la validación externa pendiente.

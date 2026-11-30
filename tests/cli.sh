@@ -62,6 +62,10 @@ expect_rejection 'Respaldo sin identificador' restore
 expect_rejection 'Ruta arbitraria no es un identificador' restore ../outside --dry-run
 expect_rejection 'Opcion de restauracion desconocida' restore 000000000001 --force
 expect_rejection 'Demasiados argumentos de backups' backups a b
+expect_rejection 'Migracion de huellas sin dispositivo' integrity-migrate --dry-run
+expect_rejection 'Dispositivo historico invalido' integrity-migrate --legacy-device abc
+expect_rejection 'Dispositivo historico repetido' integrity-migrate --legacy-device 43 --legacy-device 42
+expect_rejection 'Sin bypass de huellas' integrity-migrate --legacy-device 43 --force
 expect_rejection 'Comando desconocido' comando-desconocido
 
 printf 'CLI: ayuda, opciones existentes y rechazo de argumentos inválidos verificados.\n'

@@ -122,7 +122,7 @@ dotfiles_link_classify() {
         fi
         if [[ "$kind" != absent ]]; then
             if [[ "$kind" != symlink ]] ||
-               ! fingerprint="$(dotfiles_object_fingerprint "$dst")" ||
+               ! fingerprint="$(dotfiles_object_fingerprint_for "$dst" "${DOTFILES_BACKUP[after]}")" ||
                [[ "$fingerprint" != "${DOTFILES_BACKUP[after]}" ]]; then
                 DOTFILES_LINK_CLASS=conflicto
             elif dotfiles_link_matches "$src" "$dst"; then
@@ -200,29 +200,22 @@ dotfiles_link_backup_path() {
 # mv -n puede devolver 0 aunque no mueva nada. Exigir desaparicion de la
 # fuente y verificar la huella en el destino; no reemplazar un objeto nuevo.
 dotfiles_move_object() {
-    local from="$1" to="$2" expected="$3" actual parent
+    local from="$1" to="$2" expected="$3" actual parent from_dev to_dev
     for parent in "$(dirname -- "$from")" "$(dirname -- "$to")"; do
         [[ "$(realpath -m -- "$parent")" == "$(realpath -ms -- "$parent")" ]] || return 1
     done
-    actual="$(dotfiles_object_fingerprint "$from")" || return 1
+    from_dev="$(stat -c %d -- "$from")" || return 1
+    to_dev="$(stat -c %d -- "$(dirname -- "$to")")" || return 1
+    [[ "$from_dev" == "$to_dev" ]] || return 1
+    actual="$(dotfiles_object_fingerprint_for "$from" "$expected")" || return 1
     [[ "$actual" == "$expected" && ! -e "$to" && ! -L "$to" ]] || return 1
     mv -nT -- "$from" "$to" || return 1
     [[ ! -e "$from" && ! -L "$from" ]] || return 1
-    [[ "$(dotfiles_object_fingerprint "$to")" == "$expected" ]]
+    [[ "$(dotfiles_object_fingerprint_for "$to" "$expected")" == "$expected" ]]
 }
 
-dotfiles_link_restore() {
-    local id="$1" dry="$2" dst backup before after status object found=0 i
-    local current saved displaced old
-    dotfiles_backup_load "$id"
-    dst="${DOTFILES_BACKUP[destination]}"
-    backup="${DOTFILES_BACKUP[backup]}"
-    before="${DOTFILES_BACKUP[before]}"
-    after="${DOTFILES_BACKUP[after]}"
-    object="${DOTFILES_BACKUP[object]}"
-    status="$DOTFILES_BACKUP_STATUS"
-    [[ "${DOTFILES_BACKUP[kind]}" == link && "$status" != restored ]] ||
-        die "El respaldo $id no corresponde a un enlace recuperable."
+dotfiles_link_record_destination() {
+    local id="$1" dst="$2" object="$3" found=0 i
     dotfiles_links_validate_paths 0
     for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
         if [[ "${DOTFILES_LINK_EFFECTIVE[i]}" == "$dst" && "${DOTFILES_LINK_NAMES[i]}" == "$object" ]]; then found=1; fi
@@ -234,17 +227,33 @@ dotfiles_link_restore() {
         done
     fi
     (( found )) || die "El destino del respaldo $id ya no pertenece al manifiesto efectivo."
+}
+
+dotfiles_link_restore() {
+    local id="$1" dry="$2" dst backup before after status object
+    local current current_before saved displaced old
+    dotfiles_backup_load "$id"
+    dst="${DOTFILES_BACKUP[destination]}"
+    backup="${DOTFILES_BACKUP[backup]}"
+    before="${DOTFILES_BACKUP[before]}"
+    after="${DOTFILES_BACKUP[after]}"
+    object="${DOTFILES_BACKUP[object]}"
+    status="$DOTFILES_BACKUP_STATUS"
+    [[ "${DOTFILES_BACKUP[kind]}" == link && "$status" != restored ]] ||
+        die "El respaldo $id no corresponde a un enlace recuperable."
+    dotfiles_link_record_destination "$id" "$dst" "$object"
     dotfiles_backup_find link "$dst" && [[ "$DOTFILES_BACKUP_ID" == "$id" ]] ||
         die "El respaldo $id no es el ultimo registro activo de ese destino."
     dotfiles_link_backup_path "$dst" "$backup"
     dotfiles_path_writable_dir "$(dirname -- "$dst")"
     dotfiles_path_owner "$dst"
     displaced="$(dirname -- "$backup")/replaced"
-    current="$(dotfiles_object_fingerprint "$dst")" || die "No se pudo verificar el destino $dst."
-    saved="$(dotfiles_object_fingerprint "$backup")" || die "No se pudo verificar $backup."
-    old="$(dotfiles_object_fingerprint "$displaced")" || die "No se pudo verificar $displaced."
+    current="$(dotfiles_object_fingerprint_for "$dst" "$after")" || die "No se pudo verificar el destino $dst."
+    current_before="$(dotfiles_object_fingerprint_for "$dst" "$before")" || die "No se pudo verificar el destino $dst."
+    saved="$(dotfiles_object_fingerprint_for "$backup" "$before")" || die "No se pudo verificar $backup."
+    old="$(dotfiles_object_fingerprint_for "$displaced" "$after")" || die "No se pudo verificar $displaced."
     # Antes del primer mv, o despues de restaurar y antes de marcar el indice.
-    if [[ "$status" != applied && "$current" == "$before" && "$saved" == absent ]]; then
+    if [[ "$status" != applied && "$current_before" == "$before" && "$saved" == absent ]]; then
         log "Respaldo $id: el objeto anterior ya esta en $dst; solo cerrar recuperacion."
         if [[ "$dry" == 0 ]]; then dotfiles_backup_status "$id" restored; fi
         return 0
@@ -286,7 +295,7 @@ dotfiles_link_publish() {
         if [[ "$classification" == artifact && "$kind" != absent ]]; then
             dotfiles_backup_find link "$dst" &&
                 [[ "${DOTFILES_BACKUP[object]}" == "$object" && "$DOTFILES_BACKUP_STATUS" == applied &&
-                   "$before" == "${DOTFILES_BACKUP[after]}" ]] || die "Destino de artefacto ajeno o modificado: $dst"
+                   "$(dotfiles_object_fingerprint_for "$dst" "${DOTFILES_BACKUP[after]}")" == "${DOTFILES_BACKUP[after]}" ]] || die "Destino de artefacto ajeno o modificado: $dst"
         fi
         mkdir -p -- "$(dirname -- "$dst")" || die "No se puede crear el padre de $dst"
         directory="$(umask 077; mktemp -d -- "$dst.backup.XXXXXX")" || die "No se puede preparar el respaldo de $dst"

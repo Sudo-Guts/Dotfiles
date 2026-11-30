@@ -17,6 +17,8 @@ Uso: dotfiles <comando> [opciones]
   link      Solo respalda y enlaza las configuraciones y este comando.
   backups [id]   Lista o inspecciona respaldos y operaciones registradas.
   restore <id> [--dry-run]   Recupera un objeto, o inspecciona sin escribir.
+  integrity-migrate --legacy-device N [--dry-run] [--mark-applied]
+             Convierte huellas C3/C4 demostradas; no instala Core.
   eda <herramienta> [args]   Ejecuta EDA en el proveedor aislado.
   doctor    Comprueba enlaces y herramientas instaladas.
   check     Comprueba sintaxis y ShellCheck; --nvim añade plugins y parsers.
@@ -62,6 +64,31 @@ case "$command_name" in
         source "$DOTFILES_ROOT/lib/eda.sh"
         dotfiles_eda_dispatch "$@"
         exit $? ;;
+    integrity-migrate)
+        device=""; dry=0; mark=0
+        while (( $# )); do
+            case "$1" in
+                --legacy-device)
+                    [[ $# -ge 2 && -z "$device" && "$2" =~ ^(0|[1-9][0-9]{0,19})$ ]] ||
+                        die "Identificador historico de dispositivo invalido."
+                    device="$2"; shift ;;
+                --dry-run) (( dry == 0 )) || die "Opcion repetida."; dry=1 ;;
+                --mark-applied) (( mark == 0 )) || die "Opcion repetida."; mark=1 ;;
+                *) die "Opcion de migracion desconocida: $1" ;;
+            esac
+            shift
+        done
+        [[ -n "$device" ]] || die "Indica --legacy-device N (valor historico verificado)."
+        if (( ! dry && EUID == 0 )) && [[ "${DOTFILES_ALLOW_ROOT:-0}" != 1 ]]; then
+            die "Ejecuta dotfiles como usuario normal, sin sudo."
+        fi
+        source "$DOTFILES_ROOT/lib/state.sh"
+        source "$DOTFILES_ROOT/lib/links.sh"
+        source "$DOTFILES_ROOT/lib/git-config.sh"
+        source "$DOTFILES_ROOT/lib/artifacts.sh"
+        source "$DOTFILES_ROOT/lib/integrity.sh"
+        dotfiles_integrity_migrate "$dry" "$mark" "$device"
+        exit 0 ;;
     help|--help|-h) usage; exit 0 ;;
     doctor) (( $# == 0 )) || die "doctor no admite opciones."; exec bash "$DOTFILES_ROOT/bin/doctor.sh" ;;
     check) exec bash "$DOTFILES_ROOT/bin/check.sh" "$@" ;;

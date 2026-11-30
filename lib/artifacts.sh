@@ -149,7 +149,7 @@ dotfiles_artifact_paths_preflight() {
             [[ "${DOTFILES_BACKUP[object]}" == "${DOTFILES_ARTIFACT_NAMES[i]}" && "$DOTFILES_BACKUP_STATUS" == applied ]] ||
                 die "Activador con recuperacion pendiente o propiedad incompatible: $dst"
             if [[ -L "$dst" || -e "$dst" ]]; then
-                fingerprint="$(dotfiles_object_fingerprint "$dst")" || die "No se puede verificar $dst"
+                fingerprint="$(dotfiles_object_fingerprint_for "$dst" "${DOTFILES_BACKUP[after]}")" || die "No se puede verificar $dst"
                 [[ -L "$dst" && "$fingerprint" == "${DOTFILES_BACKUP[after]}" ]] ||
                     die "Activador modificado por el usuario: $dst (respaldo $DOTFILES_BACKUP_ID)"
             fi
@@ -167,24 +167,31 @@ dotfiles_artifact_paths_preflight() {
 # Un recibo local identifica una descarga previamente verificada, no es una
 # firma del proveedor ni acredita objetos ajenos al directorio de C4.
 dotfiles_artifact_receipt() {
-    local container="$1" verify="${2:-1}" extra fingerprint
+    local container="$1" verify="${2:-1}" extra fingerprint digest separators
     [[ "$container" == "$ART_ROOT/"* && "$(dirname -- "$container")" == "$ART_ROOT" &&
        -d "$container" && ! -L "$container" && -O "$container" &&
        "$(stat -c %a -- "$container")" == 700 && -d "$container/payload" &&
        ! -L "$container/payload" && -O "$container/payload" &&
        -f "$container/receipt" && ! -L "$container/receipt" && -O "$container/receipt" &&
        "$(stat -c %a -- "$container/receipt")" == 600 ]] || die "Payload o recibo ajeno/incompleto: $container"
+    digest="$(sha256sum -- "$container/receipt")" || die "Recibo ilegible: $container"
+    RECEIPT_META_SHA="${digest%% *}"
+    if IFS= read -r -d '' _ < "$container/receipt"; then die "Recibo con byte NUL: $container"; fi
     local -a lines=()
     mapfile -t lines < "$container/receipt" || die "Recibo ilegible: $container"
-    (( ${#lines[@]} == 1 )) || die "Recibo invalido: $container"
+    (( ${#lines[@]} == 1 )) && [[ ! "${lines[0]}" =~ [[:cntrl:]] ]] || die "Recibo invalido: $container"
+    separators="${lines[0]//[^|]/}"
+    [[ ${#separators} == 4 ]] || die "Recibo invalido: $container"
     IFS='|' read -r RECEIPT_VERSION RECEIPT_ARCH RECEIPT_SHA RECEIPT_URL RECEIPT_FINGERPRINT extra <<< "${lines[0]}"
     dotfiles_artifact_url_valid "$RECEIPT_URL" || die "Origen de recibo invalido."
     [[ -z "$extra" && "$RECEIPT_VERSION" =~ ^[0-9]+(\.[0-9]+)+(-b)?$ &&
        "$RECEIPT_ARCH" =~ ^(x86_64|aarch64|any)$ && "$RECEIPT_SHA" =~ ^[a-f0-9]{64}$ &&
-       "$RECEIPT_FINGERPRINT" =~ ^[a-f0-9]{64}$ &&
+       "$RECEIPT_FINGERPRINT" =~ ^(v2:)?[a-f0-9]{64}$ &&
        "$container" == "$ART_ROOT/$RECEIPT_VERSION-$RECEIPT_ARCH-$RECEIPT_SHA" ]] || die "Recibo invalido: $container"
+    digest="$(sha256sum -- "$container/receipt")" || die "Recibo ilegible: $container"
+    [[ "${digest%% *}" == "$RECEIPT_META_SHA" ]] || die "Recibo cambio durante lectura: $container"
     if [[ "$verify" == 1 ]]; then
-        fingerprint="$(dotfiles_object_fingerprint "$container/payload")" || die "Payload ilegible: $container"
+        fingerprint="$(dotfiles_object_fingerprint_for "$container/payload" "$RECEIPT_FINGERPRINT")" || die "Payload ilegible: $container"
         [[ "$fingerprint" == "$RECEIPT_FINGERPRINT" ]] || die "Payload modificado: $container; se conserva."
     fi
 }
