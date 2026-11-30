@@ -464,9 +464,10 @@ exit 97
         self.assertIn("Codename: trixie", output)
         self.assertNotIn("artefacto incompatible", output)
         self.release.write_text("ID=debian\nVERSION_ID=12\nVERSION_CODENAME=bookworm\n")
-        output = self.plan_run(repo, TEST_PLAN_ARCH="aarch64", TEST_PLAN_GLIBC="2.36")
+        output = self.plan_run(repo, expected=1, TEST_PLAN_ARCH="aarch64", TEST_PLAN_GLIBC="2.36")
         self.assertIn("tree-sitter-cli-linux-arm64.zip", output)
         self.assertNotIn("GLIBC_2.39", output)
+        self.assertIn("oss-cad: sin artefacto para arquitectura aarch64", output)
 
     def test_plan_arch_reports_pending_providers_and_native_candidates(self):
         repo = self.plan_fixture("arch", "", "", "2.42")

@@ -65,3 +65,6 @@ NERD_FONT_VERSION="${NERD_FONT_VERSION:-v3.4.0}"
 VSCODE_VERSION="1.148.0"
 ZEN_VERSION="1.24.3-b" # etiqueta upstream 1.24.3b
 FASTFETCH_VERSION="2.72.0"
+
+# V1-V3: un unico bundle para herramientas EDA aisladas.
+OSS_CAD_VERSION="2026.11.29"

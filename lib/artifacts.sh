@@ -3,7 +3,9 @@
 # Solo se escribe tras verificar toda la descarga. No se adopta propiedad
 # de instalaciones anteriores por version, nombre de ruta o permisos.
 dotfiles_artifact_contract() {
+    ART_MANAGED_ONLY=0
     case "$1" in
+        oss-cad) ART_VERSION="$OSS_CAD_VERSION"; ART_MIN="$OSS_CAD_VERSION"; ART_CMD=""; ART_EXEC=libexec/verilator_bin; ART_MANAGED_ONLY=1 ;;
         nvim) ART_VERSION="$NVIM_VERSION"; ART_MIN="$NVIM_MIN_VERSION"; ART_CMD=nvim; ART_EXEC=bin/nvim ;;
         kitty) ART_VERSION="$KITTY_VERSION"; ART_MIN="$KITTY_MIN_VERSION"; ART_CMD=kitty; ART_EXEC=bin/kitty ;;
         serie) ART_VERSION="$SERIE_VERSION"; ART_MIN="$SERIE_MIN_VERSION"; ART_CMD=serie; ART_EXEC=serie ;;
@@ -190,6 +192,12 @@ dotfiles_artifact_abi() {
 
 dotfiles_artifact_payload_check() {
     local module="$1" payload="$2" expected="$3" arch="$4" observed
+    if [[ "$module" == oss-cad ]]; then
+        python3 "$DOTFILES_ROOT/lib/archive.py" elf "$payload/$ART_EXEC" "$arch" || die "Arquitectura OSS CAD incompatible."
+        source "$DOTFILES_ROOT/lib/eda.sh"
+        dotfiles_eda_oss_check "$payload" "$expected" || die "Contenido OSS CAD incompatible."
+        return 0
+    fi
     if [[ "$module" == fonts ]]; then
         [[ -n "$(find "$payload" -type f \( -name '*.ttf' -o -name '*.otf' \) -print -quit)" ]] ||
             die "El artefacto no contiene fuentes."
@@ -254,7 +262,8 @@ dotfiles_artifact_install() (
     dotfiles_artifact_active "$module"
     if [[ -n "$ART_INSTALLED" ]]; then
         current="$RECEIPT_VERSION"
-        if binary_satisfies "$current" "$ART_MIN" "$ART_VERSION"; then
+        if [[ "$ART_MANAGED_ONLY" == 1 && "$current" == "$ART_VERSION" ]] ||
+           { [[ "$ART_MANAGED_ONLY" == 0 ]] && binary_satisfies "$current" "$ART_MIN" "$ART_VERSION"; }; then
             if [[ "$current" == "$ART_VERSION" ]]; then
                 dotfiles_artifact_catalog "$module" "$(uname -m)" || die "Sin entrada de integridad para $module $current."
                 [[ "$RECEIPT_SHA" == "$ART_SHA" && "$RECEIPT_URL" == "$ART_URL" ]] || die "Recibo no coincide con el catalogo actual."
@@ -265,7 +274,7 @@ dotfiles_artifact_install() (
             log "$module $current verificado localmente; se conserva el payload C4."
             exit 0
         fi
-    else
+    elif [[ "$ART_MANAGED_ONLY" == 0 ]]; then
         if [[ "$module" == fonts ]]; then
             external="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont"
             if [[ -d "$external" && ! -L "$external" && -f "$external/.version" && ! -L "$external/.version" &&

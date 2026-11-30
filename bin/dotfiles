@@ -17,6 +17,7 @@ Uso: dotfiles <comando> [opciones]
   link      Solo respalda y enlaza las configuraciones y este comando.
   backups [id]   Lista o inspecciona respaldos y operaciones registradas.
   restore <id> [--dry-run]   Recupera un objeto, o inspecciona sin escribir.
+  eda <herramienta> [args]   Ejecuta EDA en el proveedor aislado.
   doctor    Comprueba enlaces y herramientas instaladas.
   check     Comprueba sintaxis y ShellCheck; --nvim añade plugins y parsers.
 
@@ -52,6 +53,13 @@ migrate_state=0
 gnome_alias=0
 
 case "$command_name" in
+    eda)
+        source "$DOTFILES_ROOT/lib/state.sh"
+        source "$DOTFILES_ROOT/lib/links.sh"
+        source "$DOTFILES_ROOT/lib/artifacts.sh"
+        source "$DOTFILES_ROOT/lib/eda.sh"
+        dotfiles_eda_dispatch "$@"
+        exit $? ;;
     help|--help|-h) usage; exit 0 ;;
     doctor) (( $# == 0 )) || die "doctor no admite opciones."; exec bash "$DOTFILES_ROOT/bin/doctor.sh" ;;
     check) exec bash "$DOTFILES_ROOT/bin/check.sh" "$@" ;;

@@ -258,3 +258,27 @@ nativo de Arch. El catálogo no activa OSS-1 todavía.
 el gate de OpenROAD/ORFS RTL-to-GDSII **sigue abierto** hasta contar con
 binario verificable y prueba del flujo sobre plataformas fijadas. No
 equiparar disponibilidad de fuente con interoperabilidad.
+
+## V1–V3 — proveedor integrado
+
+Core declara un único módulo `oss-cad` (depende de base, CPP y HDL).
+El artefacto OSS-1 se fija en artifacts.conf para x86_64 y se instala bajo
+HOME/.local/opt/dotfiles-artifacts/oss-cad, con recibo, límites de C4.1 y
+un único activador C3. ARM64 queda bloqueado por falta de validación
+integral del plugin GHDL. No se escribe /opt ni se incluye un segundo
+Yosys/ABC global. Los proveedores nativos de Icarus/GHDL/GTKWave y las
+herramientas de edición Mason se conservan; para GLS/formal/síntesis
+se usa exclusivamente el grupo del bundle.
+
+`dotfiles eda <herramienta> [args]` invoca exclusivamente los wrappers
+conocidos del bundle. PATH, loader y bibliotecas se limitan al proceso;
+no se usa un proveedor de PATH externo. Doctor comprueba recibo, huella
+y versiones/plugins. Plan no ejecuta el bundle. El comando no descarga.
+La suite contiene Verilator, SBY, EQY, Z3, Yosys y ABC, plugins Slang
+y GHDL, Icarus/vvp y vcd2fst. No se necesitan módulos duplicados.
+
+Evidencia real en temporal Debian13 x86_64: SHA y extracción repetidos,
+C3 registra active una vez, segunda activación reutiliza el artefacto.
+`tests/vlsi-smoke.sh` verifica lint, contador síncrono, RTL/GLS,
+FPV y LEC, Slang, GHDL y forma de onda; las mutaciones didácticas
+son rechazadas por simulación, SBY y EQY. No certifica SDF ni signoff.

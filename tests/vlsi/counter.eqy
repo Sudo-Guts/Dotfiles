@@ -1,0 +1,11 @@
+[gold]
+read_verilog counter.v
+prep -top counter
+
+[gate]
+read_verilog mapped.v
+prep -top counter
+
+[strategy basic]
+use sat
+depth 12

@@ -303,6 +303,11 @@ exec "{GIT}" "$@"
 
     def prepare_doctor_fixture(self, repo):
         rows = [line.split("|") for line in (repo / "setup/modules.conf").read_text().splitlines() if line and not line.startswith("#")]
+        # El doctor de esta fixture usa herramientas simuladas; OSS real se
+        # comprueba aparte con tests/vlsi-smoke.sh y tests/eda.py.
+        with (repo / "lib/eda.sh").open("a") as handle:
+            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\n')
+        self.git(repo, "add", "lib/eda.sh")
         # Conservar gsettings como guardia de llamadas graficas, nunca como
         # herramienta falsa exitosa que oculte una dependencia de doctor.
         commands = {command.split(":", 1)[0] for row in rows if row[1] != "gnome" for command in row[3].split()}
