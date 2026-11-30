@@ -66,6 +66,17 @@ dotfiles_packages_arch_load() {
     done < "$file"
 }
 
+# Gate de capacidades obligatorias no validadas. Solo datos del repositorio.
+dotfiles_vlsi_gate() {
+    local module="$1" row name status reason extra
+    case "$module" in openroad|vlsi-signoff) ;; *) return 1 ;; esac
+    row="$(grep "^$module|" "$DOTFILES_ROOT/setup/vlsi-gates.conf")" || die "Falta decision VLSI para $module."
+    [[ "$row" != *$'\n'* ]] || die "Decision VLSI duplicada: $module."
+    IFS='|' read -r name status reason extra <<< "$row"
+    [[ "$name" == "$module" && "$status" == pending && -n "$reason" && -z "$extra" ]] || die "Decision VLSI invalida: $module."
+    DOTFILES_VLSI_GATE_REASON="$reason"
+}
+
 # Resultados de resolucion para instaladores y doctor; nunca instala ni activa
 # opcionales. El grafo y la seleccion siguen perteneciendo a lib/modules.sh.
 # shellcheck disable=SC2034
@@ -106,6 +117,10 @@ dotfiles_packages_resolve_module() {
         DOTFILES_RESOLVED_STATE="${DOTFILES_ARCH_PACKAGE_STATE[$name]}"
         DOTFILES_RESOLVED_COMMANDS="${DOTFILES_ARCH_COMMANDS[$name]:-$DOTFILES_RESOLVED_COMMANDS}"
         DOTFILES_RESOLVED_REASON="${DOTFILES_ARCH_REASON[$name]}"
+    fi
+    if dotfiles_vlsi_gate "$name"; then
+        DOTFILES_RESOLVED_STATE=pending
+        DOTFILES_RESOLVED_REASON="$DOTFILES_VLSI_GATE_REASON"
     fi
 }
 

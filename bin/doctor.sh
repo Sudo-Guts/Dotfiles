@@ -46,6 +46,11 @@ for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     if dotfiles_artifact_contract "$module"; then
         if ! (dotfiles_artifact_status "$module" 1); then pending "Artefacto $module: recibo o activadores incompatibles."; fi
     fi
+    if [[ "$module" == orfs ]]; then
+        if ! (payload="$(dotfiles_eda_payload orfs 0)" && dotfiles_orfs_payload_check "$payload"); then
+            pending "ORFS: fuente administrada incompleta."
+        fi
+    fi
     if [[ "$module" == pdk-gf180 || "$module" == pdk-sky130 ]]; then
         if ! (payload="$(dotfiles_eda_payload "$module" 0)" && dotfiles_pdk_payload_check "$module" "$payload"); then
             pending "$module: proveedor administrado incompleto."
@@ -57,11 +62,15 @@ for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
         fi
     fi
     commands="${DOTFILES_MODULE_COMMANDS[$module]}"
-    if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman ]]; then
+    if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman || "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == apt ]]; then
         dotfiles_packages_resolve_module "$module"
         commands="$DOTFILES_RESOLVED_COMMANDS"
         if [[ "$DOTFILES_RESOLVED_STATE" == pending ]]; then
-            pending "Modulo Arch pendiente: $module. $DOTFILES_RESOLVED_REASON"
+            if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman ]]; then
+                pending "Modulo Arch pendiente: $module. $DOTFILES_RESOLVED_REASON"
+            else
+                pending "Modulo pendiente: $module. $DOTFILES_RESOLVED_REASON"
+            fi
         fi
     fi
     for cmd in $commands; do

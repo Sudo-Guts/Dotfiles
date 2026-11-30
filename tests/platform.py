@@ -124,7 +124,7 @@ else
 fi'''
         return self.invoke([BASH, "-c", 'source "$1/lib/common.sh"; source "$1/lib/platform.sh"; ' + code, "bash", str(ROOT), str(self.release), str(self.fallback), architecture])
 
-    def repository(self):
+    def repository(self, approved_vlsi=False):
         repo = self.base / "repository"
         repo.mkdir()
         for name in ("bin", "lib", "setup", "config"):
@@ -133,6 +133,10 @@ fi'''
         # variables de entorno ni flags para sustituir os-release.
         platform = repo / "lib/platform.sh"
         platform.write_text(platform.read_text().replace("/etc/os-release", str(self.release)).replace("/usr/lib/os-release", str(self.fallback)))
+        if approved_vlsi:
+            # Las regresiones de otros proveedores simulan el gate aprobado.
+            with (repo / "lib/packages.sh").open("a") as handle:
+                handle.write('\ndotfiles_vlsi_gate() { return 1; }\n')
         for arguments in (("init", "--quiet", "--template=", "-b", "dev"), ("add", "."), ("commit", "--quiet", "-m", "fixture")):
             result = self.invoke([GIT, "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-C", str(repo), *arguments])
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -371,9 +375,9 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
 
 
 
-    def plan_fixture(self, identifier="ubuntu", version="24.04", codename="noble", glibc="2.39"):
+    def plan_fixture(self, identifier="ubuntu", version="24.04", codename="noble", glibc="2.39", approved_vlsi=True):
         self.release.write_text(f"ID={identifier}\nVERSION_ID={version}\nVERSION_CODENAME={codename}\n")
-        repo = self.repository()
+        repo = self.repository(approved_vlsi=approved_vlsi)
         for key, value in (("branch.dev.remote", "."), ("branch.dev.merge", "refs/heads/dev")):
             result = self.invoke([GIT, "-C", str(repo), "config", key, value])
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -429,6 +433,14 @@ exit 97
         self.assertEqual(self.snapshot(), before, "Plan/preflight cambio un archivo o referencia")
         self.assertFalse(Path(self.env["TEST_COMMAND_LOG"]).exists(), "Se ejecuto un comando mutante")
         return result.stdout + result.stderr
+
+    def test_pending_openroad_blocks_core_before_side_effects(self):
+        repo = self.plan_fixture(approved_vlsi=False)
+        output = self.plan_run(repo, expected=1)
+        self.assertIn("openroad: proveedor pendiente.", output)
+        for operation in ("install", "update"):
+            output = self.plan_run(repo, expected=1, operation=operation)
+            self.assertIn("openroad: proveedor pendiente.", output)
 
     def test_plan_noble_providers_and_selection_without_side_effects(self):
         repo = self.plan_fixture()

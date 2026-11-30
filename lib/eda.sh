@@ -41,6 +41,14 @@ PY
     done
 }
 
+dotfiles_orfs_payload_check() {
+    local payload="$1"
+    [[ -s "$payload/flow/Makefile" &&
+       -s "$payload/flow/platforms/gf180/config.mk" &&
+       -s "$payload/flow/platforms/sky130hd/config.mk" &&
+       -s "$payload/etc/requirements-common_lock.txt" ]] || return 1
+}
+
 dotfiles_pdk_payload_check() {
     local module="$1" payload="$2" variant library corner base
     local -a variants corners
@@ -89,8 +97,14 @@ dotfiles_eda_dispatch() {
     local tool="${1:---help}" payload
     case "$tool" in
         --help|-h)
-            printf '%s\n' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
+            printf '%s\n' 'Uso: dotfiles eda orfs-path' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
             return 0 ;;
+        orfs-path)
+            [[ $# == 1 ]] || die "Uso: dotfiles eda orfs-path"
+            dotfiles_eda_payload orfs
+            return $? ;;
+        openroad|sta)
+            die "OpenROAD/OpenSTA: proveedor pendiente de validacion; consulta dotfiles plan." ;;
         pdk)
             [[ $# == 2 && ( "$2" == gf180 || "$2" == sky130 ) ]] || die "Uso: dotfiles eda pdk <gf180|sky130>"
             dotfiles_eda_payload "pdk-$2"

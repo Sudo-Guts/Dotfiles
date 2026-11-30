@@ -62,6 +62,10 @@ class InstallationTests(unittest.TestCase):
         platform = repo / "lib/platform.sh"
         platform.write_text(platform.read_text().replace("/etc/os-release", str(self.release)).replace("/usr/lib/os-release", str(self.base / "no-os-release")))
         if stubs:
+            # Solo las pruebas de transacciones simulan proveedores aprobados.
+            # El gate obligatorio real se verifica en tests/platform.py.
+            with (repo / "lib/packages.sh").open("a") as handle:
+                handle.write('\ndotfiles_vlsi_gate() { return 1; }\n')
             for module in (repo / "setup/modules").glob("*.sh"):
                 module.write_text('#!/usr/bin/env bash\nset -eu\nname="${0##*/}"\nprintf "%s\\n" "${name%.sh}" >> "$TEST_MODULE_LOG"\n[[ "${TEST_FAIL_MODULE:-}" != "${name%.sh}" ]]\n')
             if stub_doctor:
@@ -306,8 +310,10 @@ exec "{GIT}" "$@"
         # El doctor de esta fixture usa herramientas simuladas; OSS real se
         # comprueba aparte con tests/vlsi-smoke.sh y tests/eda.py.
         with (repo / "lib/eda.sh").open("a") as handle:
-            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\ndotfiles_pdk_payload_check() { return 0; }\n')
-        self.git(repo, "add", "lib/eda.sh")
+            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\ndotfiles_pdk_payload_check() { return 0; }\ndotfiles_orfs_payload_check() { return 0; }\n')
+        with (repo / "lib/packages.sh").open("a") as handle:
+            handle.write('\ndotfiles_vlsi_gate() { return 1; }\n')
+        self.git(repo, "add", "lib/eda.sh", "lib/packages.sh")
         # Conservar gsettings como guardia de llamadas graficas, nunca como
         # herramienta falsa exitosa que oculte una dependencia de doctor.
         commands = {command.split(":", 1)[0] for row in rows if row[1] != "gnome" for command in row[3].split()}

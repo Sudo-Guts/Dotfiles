@@ -5,6 +5,7 @@
 dotfiles_artifact_contract() {
     ART_MANAGED_ONLY=0
     case "$1" in
+        orfs) ART_VERSION="$ORFS_VERSION"; ART_MIN="$ORFS_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         pdk-gf180|pdk-sky130) ART_VERSION="$PDK_VERSION"; ART_MIN="$PDK_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         oss-cad) ART_VERSION="$OSS_CAD_VERSION"; ART_MIN="$OSS_CAD_VERSION"; ART_CMD=""; ART_EXEC=libexec/verilator_bin; ART_MANAGED_ONLY=1 ;;
         nvim) ART_VERSION="$NVIM_VERSION"; ART_MIN="$NVIM_MIN_VERSION"; ART_CMD=nvim; ART_EXEC=bin/nvim ;;
@@ -21,7 +22,8 @@ dotfiles_artifact_contract() {
 }
 
 dotfiles_artifact_url_valid() {
-    [[ "$1" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ ||
+    [[ "$1" == "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts.git" ||
+       "$1" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ ||
        "$1" =~ ^https://vscode\.download\.prss\.microsoft\.com/dbazure/download/stable/[a-f0-9]{40}/code-stable-(x64|arm64)-[0-9]+\.tar\.gz$ ]]
 }
 
@@ -38,7 +40,7 @@ dotfiles_artifact_catalog() {
         [[ "$name" == "$module" && "$version" == "$ART_VERSION" && ( "$cpu" == "$arch" || "$cpu" == any ) ]] || continue
         dotfiles_artifact_url_valid "$url" || return 1
         [[ -z "$extra" &&
-           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip || "$format" == pdk ) &&
+           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip || "$format" == pdk || "$format" == git-tar ) &&
            "$root" =~ ^[[:alnum:]_.-]+$ && ( "$glibc" == - || "$glibc" =~ ^[0-9]+\.[0-9]+$ ) &&
            "$size" =~ ^[1-9][0-9]*$ ]] || return 1
         entries="${entries:-20000}"; bytes="${bytes:-4294967296}"
@@ -51,6 +53,10 @@ dotfiles_artifact_catalog() {
     (( count == 1 )) || return 1
     if [[ "$ART_FORMAT" == pdk ]]; then
         dotfiles_pdk_lock "$module"
+    elif [[ "$ART_FORMAT" == git-tar ]]; then
+        [[ "$module" == orfs && "$ART_ARCH" == any && "$ART_STRIP" == orfs &&
+           "$ART_URL" == "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts.git" &&
+           "$ORFS_COMMIT" =~ ^[a-f0-9]{40}$ && "$ORFS_TREE" =~ ^[a-f0-9]{40}$ ]]
     fi
 }
 
@@ -66,7 +72,8 @@ dotfiles_pdk_lock() {
     esac
     [[ "$ART_ARCH" == any && "$ART_STRIP" == - ]] || return 1
     rows="$(grep "^$module|" "$DOTFILES_ROOT/setup/pdk-assets.conf")" || return 1
-    [[ "$(printf '%s\n' "$rows" | sha256sum | cut -d' ' -f1)" == "$ART_SHA" ]] || return 1
+    sha="$(printf '%s\n' "$rows" | sha256sum)" || return 1
+    [[ "${sha%% *}" == "$ART_SHA" ]] || return 1
     mapfile -t ART_PDK_ROWS <<< "$rows"
     (( ${#ART_PDK_ROWS[@]} == 4 )) || return 1
     for row in "${ART_PDK_ROWS[@]}"; do
@@ -96,6 +103,22 @@ dotfiles_pdk_extract() {
     done
     python3 "$DOTFILES_ROOT/lib/archive.py" extract-pdk "$payload" "$module" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "${archives[@]}" || return 1
     rm -r -- "$stage/parts"
+}
+
+# Git verifica objetos de fuente, se comprueba commit/tree y luego el SHA
+# y tamaño del tar determinista por el mismo contrato C4 que los binarios.
+dotfiles_orfs_archive() {
+    local stage="$1" archive="$2" source="$1/source.git"
+    (
+        export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
+        git init --quiet --bare --template= "$source" &&
+        git -C "$source" -c core.hooksPath=/dev/null -c fetch.recurseSubmodules=false \
+            fetch --no-tags --depth=1 "$ART_URL" "$ORFS_COMMIT" &&
+        [[ "$(git -C "$source" rev-parse FETCH_HEAD)" == "$ORFS_COMMIT" &&
+           "$(git -C "$source" rev-parse 'FETCH_HEAD^{tree}')" == "$ORFS_TREE" ]] &&
+        git -C "$source" -c tar.umask=0022 archive --format=tar --prefix=orfs/ "$ORFS_COMMIT" > "$archive"
+    ) || return 1
+    rm -r -- "$source"
 }
 
 dotfiles_artifact_root() {
@@ -177,7 +200,7 @@ dotfiles_artifact_active() {
     local arch
     arch="$(uname -m)"
     if [[ "$arch" == arm64 ]]; then arch=aarch64; fi
-    [[ "$RECEIPT_ARCH" == "$arch" || ( ( "$module" == fonts || "$module" == pdk-gf180 || "$module" == pdk-sky130 ) && "$RECEIPT_ARCH" == any ) ]] || die "Payload active de otra arquitectura."
+    [[ "$RECEIPT_ARCH" == "$arch" || ( ( "$module" == fonts || "$module" == pdk-gf180 || "$module" == pdk-sky130 || "$module" == orfs ) && "$RECEIPT_ARCH" == any ) ]] || die "Payload active de otra arquitectura."
     ART_INSTALLED="$target"
 }
 
@@ -240,6 +263,11 @@ dotfiles_artifact_abi() {
 
 dotfiles_artifact_payload_check() {
     local module="$1" payload="$2" expected="$3" arch="$4" observed
+    if [[ "$module" == orfs ]]; then
+        source "$DOTFILES_ROOT/lib/eda.sh"
+        dotfiles_orfs_payload_check "$payload" || die "Fuente ORFS incompleta."
+        return 0
+    fi
     if [[ "$module" == pdk-gf180 || "$module" == pdk-sky130 ]]; then
         source "$DOTFILES_ROOT/lib/eda.sh"
         dotfiles_pdk_payload_check "$module" "$payload" || die "PDK incompleto o incompatible."
@@ -364,12 +392,18 @@ dotfiles_artifact_install() (
         if [[ "$ART_FORMAT" == pdk ]]; then
             dotfiles_pdk_extract "$module" "$stage" "$payload" || die "Assets PDK incompatibles; referencia anterior intacta."
         else
-            download "$ART_URL" "$archive" || die "Descarga incompleta; referencia anterior intacta."
+            local archive_format="$ART_FORMAT"
+            if [[ "$ART_FORMAT" == git-tar ]]; then
+                dotfiles_orfs_archive "$stage" "$archive" || die "Fuente ORFS no verificable."
+                archive_format=tar
+            else
+                download "$ART_URL" "$archive" || die "Descarga incompleta; referencia anterior intacta."
+            fi
             [[ "$(stat -c %s -- "$archive")" == "$ART_SIZE" ]] &&
                 printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
                 die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
             if [[ "$module" == vscode ]]; then policy=vscode; fi
-            python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
+            python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$archive_format" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
                 die "Archivo de $module incompatible; referencia anterior intacta."
         fi
         dotfiles_artifact_payload_check "$module" "$payload" "$ART_VERSION" "$ART_ARCH"

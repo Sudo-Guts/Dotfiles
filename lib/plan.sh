@@ -229,6 +229,12 @@ dotfiles_providers_preflight() {
 # Los indices locales desconocidos no son un veto a APT: el backend puede
 # refrescarlos al instalar. Los bloqueos comprobables si impiden aplicar.
 dotfiles_apply_preflight() {
+    local module
+    for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
+        if dotfiles_vlsi_gate "$module"; then
+            die "$module: proveedor pendiente. $DOTFILES_VLSI_GATE_REASON"
+        fi
+    done
     dotfiles_paths_preflight
     dotfiles_git_config_preflight
     dotfiles_zsh_preflight

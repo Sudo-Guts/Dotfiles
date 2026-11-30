@@ -310,3 +310,51 @@ Pruebas negativas de lista modificada y solapamiento de archivos.
 El contador mapeado con Yosys/ABC a Liberty TT de gf180mcuC 9t5v0
 y sky130A HD pasa GLS funcional con modelos Verilog de su propia
 biblioteca (sin SDF). No se confunde mapeo funcional con signoff.
+
+## V5 — fuente ORFS y gate OpenROAD
+
+ORFS es ahora un módulo Core gestionado por C4. Se fija el commit
+8ba54e723175036fbe1a3541c7a1141cfc4f83b9, árbol
+66e66aa43361689b1709926e837cf2b8d2623e71 y el tar determinista
+`git -c tar.umask=0022 archive --format=tar --prefix=orfs/ COMMIT`
+de 1,114,152,960 bytes con SHA-256
+e483b67a27487a92411208290eb361e1604f47d6b67dd1053a109af6a552e7c8.
+Este último digest se calculó sobre el árbol Git verificado, no es un
+digest de release upstream. Fetch exacto y verificación de commit/tree,
+sin checkout de submódulos, luego el mismo extractor y recibo C4.
+Descarga y activación reales, segundo ciclo sin fetch. La ruta se consulta
+con `dotfiles eda orfs-path`; no se ejecuta setup.sh, no se instala un
+segundo Yosys y no se toca /opt. Las fuentes y lock Python están
+disponibles pero el runtime ORFS completo no está preparado.
+
+OpenROAD/OpenSTA son obligatorios y tienen gate explícito pending en
+setup/vlsi-gates.conf. No se ejecutó otra compilación Bazel tras el
+bloqueo de seguridad de V0.1. Se revisaron alternativas anteriores:
+Precision Innovations 2024-12-14 no tiene Noble ni hashes oficiales de
+assets, y VaultLink ofrece Noble sin digest vinculado a la revisión
+de ORFS. Ninguna alternativa se aprobó. Plan, install/update y doctor
+informan el gate; install/update no escriben estado ni enlaces ni
+declaran Core aplicado mientras persista. Las regresiones de otros
+proveedores simulan el gate aprobado únicamente en sus fixtures;
+un caso separado usa la decisión real y comprueba ausencia de cambios.
+
+Comparación real (tests/pdk-correspondence.py):
+- GF180 C coincide en espesores de routing (Metal5 0.99 µm), D
+  difiere (1.19 µm); ORFS y Ciel tienen 229 macros y 229 celdas para
+  cada una de TT/FF/SS, pero tres Liberty tienen bytes distintos.
+  Hay diferencias de pines en 227 macros (por ejemplo addf_1 tiene
+  VNW/VPW en Ciel además de VDD/VSS, no en el LEF ORFS).
+- SKY130A tiene espesores de routing iguales, Liberty TT con 428
+  nombres de celdas iguales pero bytes distintos; la unión LEF HD/EF
+  tiene 445 macros frente a 441 ORFS (diferencia simétrica 6 y pines
+  distintos en dos macros).
+- La comparación estricta falla de manera deliberada ante las
+  diferencias. C es candidata GF180; SKY130A HD es candidata SKY130.
+  No se sustituye una plataforma vendorizada por los assets Ciel.
+  KLayout Python 0.30.13 (wheel verificado contra lock ORFS y PyPI)
+  confirmó GDS: GF180 C 229 celdas comunes, 227 con polígonos
+  diferentes y capas Ciel adicionales (21,10) y (204,10); SKY130A
+  437 comunes, 10 con polígonos diferentes, capas iguales.
+  Las cajas de las celdas comunes coinciden, lo que no garantiza
+  geometría ni equivalencia de tecnología. Falta cotejar decks/RC,
+  STA, DRC y LVS del flujo físico.
