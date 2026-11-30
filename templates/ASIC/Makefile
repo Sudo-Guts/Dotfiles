@@ -7,11 +7,13 @@ RTL_FILES ?= rtl_files.txt
 SIM_TB ?= ../SIM/tb.v
 FPV_CONFIG ?= formal/fpv/counter.sby
 DOTFILES ?= dotfiles
-export TOP TB_TOP RTL_FILES SIM_TB FPV_CONFIG DOTFILES TECHNOLOGY PDK_VARIANT CELL_LIBRARY CORNER
+RUN ?=
+VIEW ?=
+export TOP TB_TOP RTL_FILES SIM_TB FPV_CONFIG DOTFILES TECHNOLOGY PDK_VARIANT CELL_LIBRARY CORNER RUN VIEW
 
-.PHONY: help lint sim fpv synth lec gls floorplan placement cts routing sta drc lvs gdsii
+.PHONY: help check lint sim fpv synth lec gls floorplan place placement cts route routing sta drc lvs gds gdsii gui all clean
 help:
 	@python3 -B run.py help
 
-lint sim fpv synth lec gls floorplan placement cts routing sta drc lvs gdsii:
+check lint sim fpv synth lec gls floorplan place placement cts route routing sta drc lvs gds gdsii gui all clean:
 	@python3 -B run.py $@

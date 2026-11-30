@@ -58,7 +58,7 @@ dotfiles_eda_native_available() {
 dotfiles_eda_native_exec() {
     local tool="$1" variant="$2" payload="$3"
     shift 3
-    case "$tool" in magic|klayout|netgen-lvs) ;; *) die "Verificador nativo no aprobado: $tool" ;; esac
+    case "$tool" in magic|klayout|netgen-lvs|gtkwave) ;; *) die "Verificador nativo no aprobado: $tool" ;; esac
     [[ -x "/usr/bin/$tool" ]] || die "Falta proveedor nativo /usr/bin/$tool."
     if [[ -n "$variant" ]]; then
         dotfiles_eda_environment "/usr/bin:/bin" env PDK="$variant" PDK_ROOT="$payload" "/usr/bin/$tool" "$@"
@@ -153,13 +153,13 @@ dotfiles_eda_dispatch() {
     local tool="${1:---help}" payload
     case "$tool" in
         --help|-h)
-            printf '%s\n' 'Uso: dotfiles eda orfs-path' 'Uso: dotfiles eda klayout-python <script.py> [args]' 'Uso: dotfiles eda pdk-tool <variante> <magic|klayout|netgen-lvs> [args]' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
+            printf '%s\n' 'Uso: dotfiles eda orfs-path' 'Uso: dotfiles eda <magic|klayout|netgen-lvs|gtkwave> [args]' 'Uso: dotfiles eda klayout-python <script.py> [args]' 'Uso: dotfiles eda pdk-tool <variante> <magic|klayout|netgen-lvs> [args]' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
             return 0 ;;
         orfs-path)
             [[ $# == 1 ]] || die "Uso: dotfiles eda orfs-path"
             dotfiles_eda_payload orfs
             return $? ;;
-        magic|klayout|netgen-lvs)
+        magic|klayout|netgen-lvs|gtkwave)
             (( EUID != 0 )) || die "Ejecuta EDA como usuario normal."
             shift
             dotfiles_eda_native_exec "$tool" "" "" "$@"
@@ -170,6 +170,7 @@ dotfiles_eda_dispatch() {
             local variant="$2" native="$3" family
             case "$variant" in gf180mcu[ABCD]) family=gf180 ;; sky130[AB]) family=sky130 ;; *) die "Variante PDK desconocida." ;; esac
             shift 3
+            case "$native" in magic|klayout|netgen-lvs) ;; *) die "Verificador PDK no aprobado." ;; esac
             payload="$(dotfiles_eda_payload "pdk-$family")" || return 1
             dotfiles_eda_native_exec "$native" "$variant" "$payload" "$@"
             return $? ;;

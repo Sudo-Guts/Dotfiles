@@ -423,3 +423,25 @@ Dado que OpenROAD/OpenSTA y signoff siguen pendientes, V1–V7 no constituyen
 un Core certificado ni un flujo RTL-to-GDSII completo. Antes de migrar
 v1.0.0 en Workstation, conservar la versión instalada y ejecutar plan;
 no intentar forzar la instalación ni marcar los gates como listos.
+
+## V7.1 — interfaz y equivalencia mapeada
+
+Se mantiene el gate físico. Make incorpora check (control lógico completo
+con una sola síntesis compartida entre ambas LEC y GLS), gui (RUN y VIEW
+explícitos, GTKWave/KLayout nativos) y clean (archivo no destructivo de
+una sola ejecución con recibo); place/route/gds son alias de
+placement/routing/gdsii. all se detiene antes de generar resultados si
+el flujo físico no está aprobado. No adopta directorios de build antiguos
+sin recibo. GUI se probó por despacho simulado, no apertura de ventana.
+
+Evidencia real Debian 13 x86_64: se volvieron a activar OSS-1 y los dos
+payloads Ciel mediante SHA-256 y C4 en HOME temporal. tests/asic-smoke.sh
+ejecutó check completo de contador en ambos PDK, con espacio en la ruta
+del proyecto. EQY demostró RTL vs genérica y RTL vs mapeada usando modelos
+funcionales de la misma Liberty, con hierarchy -simcheck y check -assert;
+la celda sin modelo se rechaza, no es blackbox. Por cada tecnología
+se cambió una entrada D de la netlist a 0 y EQY dio FAIL rc=2; una celda
+sin modelo produjo error de jerarquía. El hash de la netlist positiva
+se conservó. GLS funcional pasó sobre la misma netlist mapeada; no SDF.
+La prueba alterada de RTL falló por aserción y clean archivó el VCD
+positivo conservando su SHA-256. No se certifica una netlist posruteo.

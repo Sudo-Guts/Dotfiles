@@ -60,7 +60,8 @@ selección. El inventario y las reglas de mantenimiento se explican en
 ## Proyecto ASIC
 
 La [plantilla ASIC](templates/ASIC/README.md) ofrece objetivos Make independientes
-para lint, simulación, FPV, síntesis, LEC genérica y GLS funcional. Invoca
+para lint, simulación, FPV, síntesis, LEC genérica y mapeada, GLS funcional,
+check, visualización y archivo de resultados. Invoca
 `dotfiles eda` sin alterar PATH ni bibliotecas globales. Los objetivos físicos
 fallan explícitamente hasta validar el proveedor y los decks. No sustituye
 configuraciones de proyectos existentes.
