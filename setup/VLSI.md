@@ -445,3 +445,34 @@ sin modelo produjo error de jerarquía. El hash de la netlist positiva
 se conservó. GLS funcional pasó sobre la misma netlist mapeada; no SDF.
 La prueba alterada de RTL falló por aserción y clean archivó el VCD
 positivo conservando su SHA-256. No se certifica una netlist posruteo.
+
+## V5–V6.1 — ruta de cierre físico
+
+Se volvió a consultar la documentación **de las revisiones fijadas**:
+OpenROAD sigue requiriendo Bazel 9.3.2, el gitlink OpenSTA es
+openroad/sta 39f9dec68a07d658b38d7d99a493479e077c1c30. No se repitió
+el build bloqueado en V0.1 ni la descarga APT bloqueada en V6.
+No hay OpenROAD/STA, Magic/KLayout GUI/Netgen nativos ni VM Noble
+disponibles en el entorno Debian13 actual. La suite OSS-1 instalada
+no incluye OpenROAD. Se conserva la combinación exacta y los gates.
+
+Hallazgo adicional: ORFS gf180/config.mk no declara decks DRC/LVS
+ni CDL_FILE públicos, y el Makefile puede generar textos "not
+supported on this platform" con rc=0. Es distinto de un reporte
+sin violaciones. GF180 Ciel C contiene sus propios decks Ruby
+(KLayout DRC/LVS), Magic y Netgen, pero no corresponde geométricamente
+a las vistas vendorizadas de ORFS. SKY130hd declara sus propios GDS,
+Liberty, LEF, CDL y decks Python; no usar Ciel como sustituto.
+Se separan ambas rutas tecnológicas. No se aprueba una nueva
+plataforma GF180 sin cotejar todas las vistas, RC y decks.
+
+Se agregan candidatos de configuración y SDC del contador para
+ORFS bajo tests/vlsi/orfs (no ejecutados) y comprobación estricta
+de reportes SKY130 en tests/physical-reports.py: no acepta
+placeholder GF180, DRC con violaciones o reporte inválido, LVS
+mismatch aun con rc=0, ni resultados sin SPEF. Cuatro pruebas
+simuladas del contrato; no son signoff. La receta detallada
+[NOBLE_VLSI_VALIDATION.md](NOBLE_VLSI_VALIDATION.md) fija requisitos
+de VM, dependencias, revisiones, build, runtime hash-pinned, pruebas
+físicas y verificación de evidencias. No ejecuta instalaciones
+administrativas en el anfitrión ni habilita un bypass del preflight.

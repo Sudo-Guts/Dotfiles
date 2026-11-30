@@ -28,6 +28,7 @@ python3 "$repo/tests/recovery.py"
 python3 "$repo/tests/artifacts.py"
 python3 "$repo/tests/eda.py"
 python3 "$repo/tests/asic.py"
+python3 "$repo/tests/physical-reports-test.py"
 python3 "$repo/tests/zsh.py"
 
 if command -v zsh >/dev/null; then
