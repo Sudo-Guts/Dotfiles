@@ -7,6 +7,8 @@ Los módulos EDA/PDK son obligatorios; no existen flags `--with-asic` ni
 `--with-vlsi`. **Core no está completo: install/update quedan bloqueados
 hasta aprobar OpenROAD/OpenSTA y el flujo físico directo con Open PDKs.**
 Consulta `dotfiles plan` antes de intentar instalar o migrar tu entorno.
+La [guía de cierre de Core](setup/CORE_COMPLETION.md) documenta la validación
+externa pendiente sin instalar sobre Workstation.
 
 Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
 plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de

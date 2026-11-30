@@ -115,6 +115,20 @@ class InstallationTests(unittest.TestCase):
         self.assertIn("--with-gnome es un alias histórico sin efecto", result.stdout)
         self.assertFalse(self.graphics_log.exists())
 
+    def test_all_optional_modules_selected_and_persisted(self):
+        repo = self.repository()
+        optional = ("avr", "riscv", "docker", "apache", "ssh")
+        _, modules = self.install(repo, *("--with-" + name for name in optional))
+        self.assertTrue(set(optional).issubset(modules))
+        self.assertNotIn("gnome", modules)
+        for name in optional:
+            self.assertEqual(modules.count(name), 1)
+            self.assertEqual(self.state()[name], "1")
+        _, repeated = self.install(repo)
+        self.assertEqual(repeated, modules)
+        self.assertEqual(self.state()["pending_commit"], "")
+        self.assertFalse(self.graphics_log.exists())
+
     def test_legacy_states_keep_selections(self):
         repo = self.repository()
         path = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"

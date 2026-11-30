@@ -499,3 +499,29 @@ AppImage ni se relajaron controles. Los candidatos Tcl físicos y
 controles de reportes se prueban sólo en alcance documental/simulado,
 no con un binario OpenROAD real. Guía y evidencias en
 [DIRECT_VLSI_VALIDATION.md](DIRECT_VLSI_VALIDATION.md).
+
+## Línea A — laboratorio y cierre de Core
+
+El laboratorio tests/vlsi/lab.sh permite prepare/verify/eda/smoke y
+counter por tecnología sin ejecutar el bootstrap. Se prepararon OSS-1
+y los dos PDK en HOME/XDG privados, repetición sin descarga. Se detectó
+y corrigió la escritura de bytecode Python en OSS-1 durante SBY;
+C3 restauró el activador, se conservó el payload alterado y una
+nueva copia verificada pasó los tres smoke reales con huella intacta.
+Los contadores GF180 C y SKY130A HD pasaron check (LEC genérica y
+mapeada, GLS), conservaron RUN/input y su SHA-256; el preflight de
+celdas del laboratorio reconoció 9 y 8 tipos respectivamente y no
+detectó exclusiones de síntesis. El runner bloquea entradas alteradas.
+
+KLayout Python 0.30.13 se instaló y ejecutó con un intérprete CPython
+3.12.14 disponible aparte del sistema Debian 13. Leyó los GDS exactos,
+rechazó un GDS corrupto; endcap GF180 muestra sólo VDD/VSS como
+etiquetas eléctricas directas, sin resolver VNW/VPW del CDL. SKY130
+inv_1 muestra las seis etiquetas esperadas. Huella del wheel intacta.
+El lab con Python 3.13 del sistema rechazó la ABI antes de instalar.
+No se certifican DRC/LVS ni verificadores nativos.
+
+Los bloqueos del proveedor OpenROAD/OpenSTA y de signoff siguen
+intactos. La receta mínima de validación externa y migración está en
+[CORE_COMPLETION.md](CORE_COMPLETION.md); ORFS y la plantilla productiva
+se mantienen hasta completar pruebas físicas.
