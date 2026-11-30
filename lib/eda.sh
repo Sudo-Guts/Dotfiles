@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # EDA: no exportar PATH ni bibliotecas al shell del usuario. Solo el hijo
 # usa los wrappers y el loader incluidos en el mismo artefacto C4.
+dotfiles_eda_environment() {
+    local path="$1"
+    shift
+    env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PYTHONPATH -u PYTHONHOME \
+        -u GHDL_PREFIX -u VERILATOR_ROOT -u TCL_LIBRARY -u TK_LIBRARY \
+        -u PDK -u PDK_ROOT -u BASH_ENV -u ENV -u PERL5LIB -u PERL5OPT \
+        PATH="$path" "$@"
+}
+
 dotfiles_eda_exec() {
     local payload="$1" tool="$2"
     shift 2
     [[ -x "$payload/bin/$tool" && -f "$payload/bin/$tool" ]] || return 1
-    env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PYTHONPATH -u PYTHONHOME \
-        -u GHDL_PREFIX -u VERILATOR_ROOT -u TCL_LIBRARY -u TK_LIBRARY \
-        -u PDK -u PDK_ROOT -u BASH_ENV -u ENV -u PERL5LIB -u PERL5OPT \
-        PATH="$payload/bin:/usr/bin:/bin" "$payload/bin/$tool" "$@"
+    dotfiles_eda_environment "$payload/bin:/usr/bin:/bin" "$payload/bin/$tool" "$@"
 }
 
 dotfiles_eda_oss_check() {
@@ -39,6 +45,56 @@ PY
     for tool in iverilog vvp vcd2fst; do
         [[ -x "$payload/bin/$tool" ]] || return 1
     done
+}
+
+# KLayout GUI/Ruby (nativo) y API Python (wheel fijado) son distintos.
+dotfiles_eda_native_available() {
+    local tool
+    for tool in magic klayout netgen-lvs; do
+        [[ -x "/usr/bin/$tool" ]] || return 1
+    done
+}
+
+dotfiles_eda_native_exec() {
+    local tool="$1" variant="$2" payload="$3"
+    shift 3
+    case "$tool" in magic|klayout|netgen-lvs) ;; *) die "Verificador nativo no aprobado: $tool" ;; esac
+    [[ -x "/usr/bin/$tool" ]] || die "Falta proveedor nativo /usr/bin/$tool."
+    if [[ -n "$variant" ]]; then
+        dotfiles_eda_environment "/usr/bin:/bin" env PDK="$variant" PDK_ROOT="$payload" "/usr/bin/$tool" "$@"
+    else
+        dotfiles_eda_environment "/usr/bin:/bin" "/usr/bin/$tool" "$@"
+    fi
+}
+
+dotfiles_eda_klayout_check() {
+    local payload="$1" version="$2" python
+    python="$(type -P python3)" || return 1
+    dotfiles_eda_environment "/usr/bin:/bin" "$python" -I -B -c '
+import sys
+from pathlib import Path
+assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12)
+sys.path.insert(0, sys.argv[1])
+import klayout.db as k
+assert k.__version__ == sys.argv[2]
+assert Path(k.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve())
+' "$payload" "$version"
+}
+
+dotfiles_eda_klayout_run() {
+    local payload="$1" python
+    shift
+    [[ $# -ge 1 && -f "$1" ]] || die "Uso: dotfiles eda klayout-python <script.py> [args]"
+    python="$(type -P python3)" || die "Falta Python 3.12."
+    dotfiles_eda_klayout_check "$payload" "$KLAYOUT_PY_VERSION" || die "ABI KLayout incompatible."
+    dotfiles_eda_environment "/usr/bin:/bin" "$python" -I -B -c '
+import runpy, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+sys.argv = sys.argv[2:]
+sys.path.insert(1, str(Path(sys.argv[0]).resolve().parent))
+runpy.run_path(sys.argv[0], run_name="__main__")
+' "$payload" "$@"
 }
 
 dotfiles_orfs_payload_check() {
@@ -97,11 +153,31 @@ dotfiles_eda_dispatch() {
     local tool="${1:---help}" payload
     case "$tool" in
         --help|-h)
-            printf '%s\n' 'Uso: dotfiles eda orfs-path' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
+            printf '%s\n' 'Uso: dotfiles eda orfs-path' 'Uso: dotfiles eda klayout-python <script.py> [args]' 'Uso: dotfiles eda pdk-tool <variante> <magic|klayout|netgen-lvs> [args]' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
             return 0 ;;
         orfs-path)
             [[ $# == 1 ]] || die "Uso: dotfiles eda orfs-path"
             dotfiles_eda_payload orfs
+            return $? ;;
+        magic|klayout|netgen-lvs)
+            (( EUID != 0 )) || die "Ejecuta EDA como usuario normal."
+            shift
+            dotfiles_eda_native_exec "$tool" "" "" "$@"
+            return $? ;;
+        pdk-tool)
+            (( EUID != 0 )) || die "Ejecuta EDA como usuario normal."
+            [[ $# -ge 3 ]] || die "Uso: dotfiles eda pdk-tool <variante> <herramienta> [args]"
+            local variant="$2" native="$3" family
+            case "$variant" in gf180mcu[ABCD]) family=gf180 ;; sky130[AB]) family=sky130 ;; *) die "Variante PDK desconocida." ;; esac
+            shift 3
+            payload="$(dotfiles_eda_payload "pdk-$family")" || return 1
+            dotfiles_eda_native_exec "$native" "$variant" "$payload" "$@"
+            return $? ;;
+        klayout-python)
+            (( EUID != 0 )) || die "Ejecuta EDA como usuario normal."
+            shift
+            payload="$(dotfiles_eda_payload klayout-python)" || return 1
+            dotfiles_eda_klayout_run "$payload" "$@"
             return $? ;;
         openroad|sta)
             die "OpenROAD/OpenSTA: proveedor pendiente de validacion; consulta dotfiles plan." ;;

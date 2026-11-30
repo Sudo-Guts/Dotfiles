@@ -31,6 +31,9 @@ class EdaTests(unittest.TestCase):
     def test_unknown_tool_and_missing_provider(self):
         self.assertNotEqual(self.cli("unknown").returncode, 0)
         self.assertNotEqual(self.cli("yosys", "-V").returncode, 0)
+        self.assertNotEqual(self.cli("openroad", "-version").returncode, 0)
+        self.assertNotEqual(self.cli("pdk-tool", "unknown", "magic").returncode, 0)
+        self.assertNotEqual(self.cli("netgen").returncode, 0)
         self.assertFalse(list(self.home.iterdir()), "El despacho no debe instalar ni crear estado.")
 
     def test_child_environment(self):

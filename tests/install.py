@@ -310,7 +310,7 @@ exec "{GIT}" "$@"
         # El doctor de esta fixture usa herramientas simuladas; OSS real se
         # comprueba aparte con tests/vlsi-smoke.sh y tests/eda.py.
         with (repo / "lib/eda.sh").open("a") as handle:
-            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\ndotfiles_pdk_payload_check() { return 0; }\ndotfiles_orfs_payload_check() { return 0; }\n')
+            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\ndotfiles_pdk_payload_check() { return 0; }\ndotfiles_orfs_payload_check() { return 0; }\ndotfiles_eda_klayout_check() { return 0; }\ndotfiles_eda_native_available() { return 0; }\n')
         with (repo / "lib/packages.sh").open("a") as handle:
             handle.write('\ndotfiles_vlsi_gate() { return 1; }\n')
         self.git(repo, "add", "lib/eda.sh", "lib/packages.sh")

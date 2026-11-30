@@ -438,6 +438,7 @@ exit 97
         repo = self.plan_fixture(approved_vlsi=False)
         output = self.plan_run(repo, expected=1)
         self.assertIn("openroad: proveedor pendiente.", output)
+        self.assertIn("vlsi-signoff: proveedor pendiente.", output)
         for operation in ("install", "update"):
             output = self.plan_run(repo, expected=1, operation=operation)
             self.assertIn("openroad: proveedor pendiente.", output)

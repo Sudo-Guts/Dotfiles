@@ -358,3 +358,39 @@ Comparación real (tests/pdk-correspondence.py):
   Las cajas de las celdas comunes coinciden, lo que no garantiza
   geometría ni equivalencia de tecnología. Falta cotejar decks/RC,
   STA, DRC y LVS del flujo físico.
+
+## V6 — verificadores y evidencia física acotada
+
+Core declara physical-verification (APT magic, klayout y netgen-lvs;
+no netgen de mallas), klayout-python y vlsi-signoff. El ejecutable
+netgen-lvs está documentado en el paquete Debian Trixie. Arch no
+tiene proveedor aprobado Magic/Netgen LVS y no se usa AUR. En el
+rootfs Noble verificado APT indicó Magic 8.3.105+ds.1-1.1,
+Netgen LVS 1.5.133-1.2 y KLayout 0.28.16-0ubuntu0.24.04.1.
+La descarga APT de sus dependencias (142 MB previstos) se detuvo
+por política de red hacia archive.ubuntu.com:80; no se eludió el
+bloqueo. No se certifica ejecución de Magic, Netgen ni KLayout GUI
+con estos PDK, ni se instala en el anfitrión.
+
+El wheel KLayout Python 0.30.13 x86_64 CPython 3.12 se fija con
+hash oficial PyPI y el mismo hash del lock ORFS. Se extrae C4
+sin pip, se comprueba ABI antes de descargar y se importa desde
+el payload exacto. Otras ABI Python están pendientes; no se
+sustituye el intérprete del sistema. Activación real y repetición
+sin descarga. `dotfiles eda klayout-python script.py [args]`
+ejecuta con sys.path acotado y sin escribir bytecode. Los nativos
+se invocan por ruta /usr/bin, sin loader de OSS; `dotfiles eda
+pdk-tool gf180mcuC magic ...` (también KLayout y netgen-lvs, y
+variantes Ciel explícitas) fija PDK y PDK_ROOT sólo para el hijo.
+
+**Decks reales SKY130 de ORFS, KLayout Python 0.30.13:**
+tests/physical-smoke.sh genera geometría de metal1: rectángulo de
+0.5 µm de ancho, 0 violaciones; 0.1 µm, 1 violación m1.1. LVS toma
+el inversor sky130_fd_sc_hd__inv_1 del GDS y CDL vendorizados de
+la misma revisión; coincide el netlist y deja de coincidir al
+retirar un transistor del CDL de prueba. Se inspeccionan items
+del reporte y resultado textual, no sólo exit code (el runner
+LVS reporta también mismatch con rc=0). No se usó CDL de Ciel
+con GDS ORFS. Las pruebas son de regla y celda, no un contador
+enrutado; GF180 DRC/LVS nativos, signoff completo y compatibilidad
+ORFS/Ciel siguen bloqueados en setup/vlsi-gates.conf.

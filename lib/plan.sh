@@ -146,6 +146,15 @@ dotfiles_providers_preflight() {
         if dotfiles_artifact_contract "$module" && [[ "$ART_MANAGED_ONLY" == 1 ]]; then
             if dotfiles_artifact_catalog "$module" "$DOTFILES_PLATFORM_ARCH"; then
                 dotfiles_plan_note INFO "$module: $ART_URL; SHA-256 $ART_SHA; $ART_SIZE bytes; proveedor aislado."
+                if [[ "$ART_GLIBC" != - && -n "$glibc" ]] && ! version_ge "$glibc" "$ART_GLIBC"; then
+                    dotfiles_plan_note BLOQUEO "$module: glibc $glibc no satisface $ART_GLIBC."
+                fi
+                if [[ "$module" == klayout-python ]]; then
+                    dotfiles_plan_note INFO "KLayout Python requiere CPython 3.12 x86_64; se confirma ABI antes de descargar."
+                    if [[ "$DOTFILES_PLATFORM_ID" != ubuntu || "$DOTFILES_PLATFORM_VERSION" != 24.04 ]]; then
+                        dotfiles_plan_note AVISO "KLayout Python: CPython 3.12 debe estar disponible; otras ABI no aprobadas."
+                    fi
+                fi
                 dotfiles_plan_validate dotfiles_artifact_paths_preflight "$module" 1 || true
             else
                 dotfiles_plan_note BLOQUEO "$module: sin artefacto para arquitectura $DOTFILES_PLATFORM_ARCH; no se usa un proveedor global."

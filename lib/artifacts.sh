@@ -5,6 +5,7 @@
 dotfiles_artifact_contract() {
     ART_MANAGED_ONLY=0
     case "$1" in
+        klayout-python) ART_VERSION="$KLAYOUT_PY_VERSION"; ART_MIN="$KLAYOUT_PY_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         orfs) ART_VERSION="$ORFS_VERSION"; ART_MIN="$ORFS_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         pdk-gf180|pdk-sky130) ART_VERSION="$PDK_VERSION"; ART_MIN="$PDK_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         oss-cad) ART_VERSION="$OSS_CAD_VERSION"; ART_MIN="$OSS_CAD_VERSION"; ART_CMD=""; ART_EXEC=libexec/verilator_bin; ART_MANAGED_ONLY=1 ;;
@@ -23,6 +24,7 @@ dotfiles_artifact_contract() {
 
 dotfiles_artifact_url_valid() {
     [[ "$1" == "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts.git" ||
+       "$1" =~ ^https://files\.pythonhosted\.org/packages/[a-f0-9]{2}/[a-f0-9]{2}/[a-f0-9]+/klayout-[0-9.]+-cp312-cp312-manylinux_2_27_x86_64\.manylinux_2_28_x86_64\.whl$ ||
        "$1" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ ||
        "$1" =~ ^https://vscode\.download\.prss\.microsoft\.com/dbazure/download/stable/[a-f0-9]{40}/code-stable-(x64|arm64)-[0-9]+\.tar\.gz$ ]]
 }
@@ -251,6 +253,10 @@ dotfiles_artifact_abi() {
         [[ -n "$glibc" ]] && version_ge "$glibc" "$ART_GLIBC" ||
             die "ABI incompatible o desconocida: $ART_URL requiere glibc $ART_GLIBC."
     fi
+    if [[ "$1" == klayout-python ]]; then
+        python3 -I -c 'import sys; assert sys.implementation.name == "cpython" and sys.version_info[:2] == (3,12)' ||
+            die "KLayout Python fijado requiere CPython 3.12; no se instala una ABI incompatible."
+    fi
     # Fase B: una extension de Kitty x86_64 necesita GLIBCXX_3.4.29.
     # Consultar cache del cargador, nunca cambiar bibliotecas del sistema.
     if [[ "$1" == kitty && "$ART_ARCH" == x86_64 && "$ART_VERSION" == 0.49.1 ]]; then
@@ -263,6 +269,11 @@ dotfiles_artifact_abi() {
 
 dotfiles_artifact_payload_check() {
     local module="$1" payload="$2" expected="$3" arch="$4" observed
+    if [[ "$module" == klayout-python ]]; then
+        source "$DOTFILES_ROOT/lib/eda.sh"
+        dotfiles_eda_klayout_check "$payload" "$expected" || die "Wheel KLayout incompatible."
+        return 0
+    fi
     if [[ "$module" == orfs ]]; then
         source "$DOTFILES_ROOT/lib/eda.sh"
         dotfiles_orfs_payload_check "$payload" || die "Fuente ORFS incompleta."

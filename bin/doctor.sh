@@ -46,6 +46,14 @@ for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     if dotfiles_artifact_contract "$module"; then
         if ! (dotfiles_artifact_status "$module" 1); then pending "Artefacto $module: recibo o activadores incompatibles."; fi
     fi
+    if [[ "$module" == klayout-python ]]; then
+        if ! (payload="$(dotfiles_eda_payload klayout-python 0)" && dotfiles_eda_klayout_check "$payload" "$KLAYOUT_PY_VERSION"); then
+            pending "KLayout Python: wheel o ABI incompatible."
+        fi
+    fi
+    if [[ "$module" == physical-verification ]] && ! dotfiles_eda_native_available; then
+        pending "Verificadores fisicos nativos incompletos."
+    fi
     if [[ "$module" == orfs ]]; then
         if ! (payload="$(dotfiles_eda_payload orfs 0)" && dotfiles_orfs_payload_check "$payload"); then
             pending "ORFS: fuente administrada incompleta."
