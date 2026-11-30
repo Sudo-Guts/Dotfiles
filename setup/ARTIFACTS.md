@@ -88,3 +88,16 @@ actualización interna de estos payloads para conservar su identidad; la
 actualización de seguridad depende de revisar el catálogo y ejecutar
 update. Los ejecutables externos compatibles no son reclamados. El perfil
 del navegador no se importa ni se gestiona. Ver DEVELOPMENT.md.
+
+## Proveedores VLSI
+
+OSS CAD Suite tiene límites de entradas y bytes propios en el catálogo,
+sin ampliar los límites predeterminados. PDK Ciel usa una lista cerrada
+de ocho assets con tamaño/SHA-256 individual: la huella del lock identifica
+el conjunto, no reemplaza la verificación de cada descarga. La extracción
+unifica archivos regulares sin duplicados y aplica los límites acumulados.
+ORFS usa commit y árbol Git fijados y tar determinista con SHA-256. KLayout
+Python usa el wheel x86_64 CPython 3.12 fijado por el lock ORFS y PyPI;
+no modifica Python del sistema. Los cuatro tipos reutilizan los recibos,
+activadores y diario C3/C4. No se adoptan instalaciones EDA externas ni
+se crean aliases globales. Evidencia y gates en [VLSI.md](VLSI.md).

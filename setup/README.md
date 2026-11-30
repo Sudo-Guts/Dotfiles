@@ -68,6 +68,10 @@ manifiesto y comparte la seleccion entre `plan`, el instalador y `doctor`.
 | Núcleo | `cpp` | Compiladores, construcción, índice con Bear, clangd, formato y GDB mediante APT |
 | Núcleo | `python` | Python/venv y Node/npm, requeridos para el entorno Python y Pyright |
 | Núcleo | `hdl` | GHDL, GTKWave e Icarus Verilog mediante APT |
+| Núcleo | `oss-cad` | Verilator, formal, síntesis y frontends Slang/GHDL; único proveedor aislado |
+| Núcleo | `pdk-gf180`, `pdk-sky130` | Assets Ciel fijados, verificados y activados por familia |
+| Núcleo | `orfs`, `openroad` | Fuentes ORFS fijadas; OpenROAD/OpenSTA bloqueados |
+| Núcleo | `klayout-python`, `physical-verification`, `vlsi-signoff` | Wheel fijado, verificadores nativos, gate de signoff pendiente |
 | Núcleo | `treesitter-cli` | CLI de Tree-sitter; utiliza descarga y extracción preparadas por `base` |
 | Núcleo | `nvim-tools` | Restaura plugins, instala herramientas Mason y compila parsers después de preparar Neovim, C/C++, Python, HDL y Tree-sitter CLI |
 | Desktop (reservado) | `gnome` | Fuera de Core; dependencias declaradas Kitty/Python, perfil no implementado |
@@ -85,6 +89,10 @@ módulo al que pertenece: Neovim, C/C++, HDL o Python. El instalador comunica
 la selección a Neovim; fuera del instalador, las herramientas toman los módulos
 del núcleo del mismo manifiesto. Clangd, clang-format y ShellCheck proceden de
 APT. Las versiones de herramientas y plugins mantienen sus archivos existentes.
+
+Consulta [Digital VLSI](VLSI.md) para los locks, pruebas y gates obligatorios.
+Los gates pendientes bloquean install/update antes de aplicar cambios, no
+impiden plan, doctor ni usar un proveedor ya preparado mediante `dotfiles eda`.
 
 Python 3 tambien ejecuta la serializacion de perfiles
 de C/C++ y HDL desde Neovim. Node/npm ejecutan e instalan Pyright. No se

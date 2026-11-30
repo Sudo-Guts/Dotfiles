@@ -1,10 +1,12 @@
 # GUTS Dotfiles
 
 **Open Source Digital VLSI Development Environment** es la arquitectura
-objetivo del proyecto. La investigación de proveedores y el flujo futuro
-RTL-to-GDSII (GF180MCU primero, SKY130 después) están documentados en
-[Digital VLSI — V0](setup/VLSI.md). No se han activado módulos ASIC ni
-instaladores EDA/PDK definitivos; no existen flags `--with-asic` ni `--with-vlsi`.
+objetivo del proyecto. [Digital VLSI](setup/VLSI.md) documenta los proveedores,
+pruebas reales y límites del flujo RTL-to-GDSII (GF180MCU y SKY130).
+Los módulos EDA/PDK son obligatorios; no existen flags `--with-asic` ni
+`--with-vlsi`. **Core no está completo: install/update quedan bloqueados
+hasta aprobar OpenROAD/OpenSTA y la correspondencia física ORFS/PDK.**
+Consulta `dotfiles plan` antes de intentar instalar o migrar tu entorno.
 
 Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
 plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de
@@ -35,7 +37,8 @@ Verilog/SystemVerilog, VHDL, Python y C/C++; no requieren flags adicionales.
 | Terminal y Git | Zsh, Oh My Zsh y sus plugins, Kitty, Git, GitHub CLI, Serie y Tmux |
 | Utilidades | ripgrep, fd, fzf, tree, portapapeles X11/Wayland, Btop, Fastfetch e Iosevka Nerd Font |
 | C/C++ | GCC/G++, Make, CMake, Ninja, Bear, clangd, clang-format, GDB y CodeLLDB |
-| HDL | Icarus Verilog/vvp, GHDL, GTKWave, Verible, VHDL LS y VSG para formato |
+| HDL | Icarus Verilog/vvp, GHDL, GTKWave, Verible, VHDL LS, VSG y Verilator |
+| Digital VLSI | OSS CAD Suite (Yosys, ABC, SBY, EQY, Z3, Slang, GHDL), GF180MCU, SKY130, ORFS y verificadores; OpenROAD/OpenSTA y signoff pendientes |
 | Python | Python 3, soporte para entornos virtuales, Pyright, Ruff y debugpy; Node/npm para Pyright |
 | Editores | Neovim con Oil (explorador), VS Code, parsers de Tree-sitter y herramientas auxiliares para Lua y shell |
 | Navegador | Zen Browser |
@@ -53,6 +56,14 @@ Los módulos, sus dependencias, los paquetes APT y los comandos de diagnóstico
 se declaran en `setup/modules.conf`. El instalador y `doctor` usan esa misma
 selección. El inventario y las reglas de mantenimiento se explican en
 [setup/README.md](setup/README.md).
+
+## Proyecto ASIC
+
+La [plantilla ASIC](templates/ASIC/README.md) ofrece objetivos Make independientes
+para lint, simulación, FPV, síntesis, LEC genérica y GLS funcional. Invoca
+`dotfiles eda` sin alterar PATH ni bibliotecas globales. Los objetivos físicos
+fallan explícitamente hasta validar el proveedor y los decks. No sustituye
+configuraciones de proyectos existentes.
 
 ## Instalación
 

@@ -394,3 +394,32 @@ LVS reporta también mismatch con rc=0). No se usó CDL de Ciel
 con GDS ORFS. Las pruebas son de regla y celda, no un contador
 enrutado; GF180 DRC/LVS nativos, signoff completo y compatibilidad
 ORFS/Ciel siguen bloqueados en setup/vlsi-gates.conf.
+
+## V7 — interfaz de proyecto ASIC
+
+`templates/ASIC/` contiene la estructura acordada, Makefile, selección de
+tecnología, lista RTL, SDC de referencia, ejemplo FPV y driver Python.
+No crea proyectos ni sustituye archivos personales desde el bootstrap.
+Copiar sólo a una carpeta ASIC que todavía no exista, junto a RTL/SIM/C0DE/ISE.
+Los objetivos lógicos se ejecutan de forma independiente mediante dotfiles
+eda; cada ejecución tiene un directorio nuevo bajo build. Las variantes
+aprobadas para la prueba son GF180 C 9t5v0 TT y SKY130A HD TT. No se usan
+rutas globales de EDA ni se escriben los payloads verificados.
+
+Prueba funcional tests/asic-smoke.sh, con los artefactos anteriores ya
+preparados y un proyecto temporal con espacios: lint Verilator, RTL,
+FPV SBY/Z3, síntesis genérica y mapeada, LEC EQY genérica y GLS GF180
+pasaron; síntesis y GLS SKY130 también pasaron. SBY no acepta la ruta
+absoluta de trabajo con espacios en sus comandos internos; se corrigió
+usando el destino relativo a ASIC. La prueba floorplan falla como se
+espera sin añadir salidas. El contador modificado para incrementar en dos
+falla por su aserción y conserva el hash del VCD anterior. LEC no demuestra equivalencia de la netlist
+mapeada y GLS no anota retardos SDF. Los ocho objetivos físicos son gates
+explícitos y no se anuncian como implementados. Tests/asic.py comprueba
+gates, parámetros no admitidos, rutas relativas, enlace de build ajeno,
+despacho y preservación de ejecuciones anteriores con fixtures sin red.
+
+Dado que OpenROAD/OpenSTA y signoff siguen pendientes, V1–V7 no constituyen
+un Core certificado ni un flujo RTL-to-GDSII completo. Antes de migrar
+v1.0.0 en Workstation, conservar la versión instalada y ejecutar plan;
+no intentar forzar la instalación ni marcar los gates como listos.

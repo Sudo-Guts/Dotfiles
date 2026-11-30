@@ -1,0 +1,3 @@
+# Una ruta relativa a ASIC/ por línea, dentro de VLSI-Project/.
+# Edítalo para enumerar las fuentes de tu diseño en orden.
+../RTL/counter.v
