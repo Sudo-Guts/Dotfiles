@@ -154,8 +154,10 @@ y maestro CDL de Ciel; no se confía en un rc=0 sin mensaje de match.
    oss-cad, pdk-gf180 y pdk-sky130; no necesita ORFS). Copiar la plantilla
    ASIC en un proyecto temporal con RTL/SIM del contador de tests/vlsi;
    ejecutar el `check TECHNOLOGY=gf180` previamente validado y conservar
-   mapped.v, las dos pruebas LEC y GLS. Copiar mapped.v a un RUN nuevo
-   con input/counter.sdc de tests/vlsi/direct. Verificar hashes.
+   mapped.v, las dos pruebas LEC y GLS. Preferir lab.sh counter gf180, que conserva proyecto/proofs y prepara
+   RUN/input/mapped.v, input/counter.sdc e input.sha256. El runner exige
+   esos hashes antes de ejecutar una etapa. Para la receta actualizada
+   consulta [CORE_COMPLETION.md](CORE_COMPLETION.md).
 4. Ejecutar etapas manualmente o con Make. El laboratorio exige rutas
    absolutas y SHA-256 del ejecutable local para detectar desviaciones.
    El hash local no sustituye el digest oficial ni la revisión del

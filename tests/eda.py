@@ -40,16 +40,29 @@ class EdaTests(unittest.TestCase):
         payload = Path(self.temp.name) / "payload"
         (payload / "bin").mkdir(parents=True)
         tool = payload / "bin/probe"
-        tool.write_text('#!/bin/sh\nprintf "%s\\n" "$PATH" "${LD_LIBRARY_PATH-unset}" "${PYTHONPATH-unset}" "${PDK_ROOT-unset}" "$1"\n')
+        tool.write_text('#!/bin/sh\nprintf "%s\\n" "$PATH" "${LD_LIBRARY_PATH-unset}" "${PYTHONPATH-unset}" "${PDK_ROOT-unset}" "$PYTHONDONTWRITEBYTECODE" "$1"\n')
         tool.chmod(0o755)
-        env = dict(self.env, LD_LIBRARY_PATH="/unrelated", PYTHONPATH="/unrelated", PDK_ROOT="/unrelated")
+        env = dict(self.env, LD_LIBRARY_PATH="/unrelated", PYTHONPATH="/unrelated", PDK_ROOT="/unrelated", PYTHONDONTWRITEBYTECODE="")
         # No hace falta ejecutar la biblioteca común con LD_LIBRARY_PATH del fixture.
         code = 'source "$1/lib/eda.sh"; dotfiles_eda_exec "$2" probe "arg with spaces"'
         result = subprocess.run(["bash", "-c", code, "bash", str(ROOT), str(payload)],
                                 env=env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
-                         [f"{payload}/bin:/usr/bin:/bin", "unset", "unset", "unset", "arg with spaces"])
+                         [f"{payload}/bin:/usr/bin:/bin", "unset", "unset", "unset", "1", "arg with spaces"])
+
+    def test_python_import_does_not_mutate_payload(self):
+        payload = Path(self.temp.name) / "payload"
+        (payload / "bin").mkdir(parents=True)
+        (payload / "bin/probe_module.py").write_text("VALUE = 42\n")
+        probe = payload / "bin/probe"
+        probe.write_text("#!/usr/bin/python3\nimport probe_module\nassert probe_module.VALUE == 42\n")
+        probe.chmod(0o755)
+        code = 'source "$1/lib/eda.sh"; dotfiles_eda_exec "$2" probe'
+        result = subprocess.run(["bash", "-c", code, "bash", str(ROOT), str(payload)],
+                                env=self.env, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(list(payload.rglob("__pycache__")))
 
     @unittest.skipUnless(shutil.which("zstd"), "zstd no disponible")
     def test_pdk_union_and_duplicate_rejection(self):

@@ -63,6 +63,30 @@ class DirectTests(unittest.TestCase):
         self.assertFalse(log.exists())
         self.assertEqual(list(self.root.iterdir()), [tool])
 
+    def test_changed_counter_inputs_block_before_eda(self):
+        tool = self.root / "tool"
+        marker = self.root / "invoked"
+        tool.write_text(f"#!/bin/sh\ntouch '{marker}'\n")
+        tool.chmod(0o755)
+        import hashlib
+        digest = hashlib.sha256(tool.read_bytes()).hexdigest()
+        inputs = self.root / "run/input"
+        inputs.mkdir(parents=True)
+        (inputs / "mapped.v").write_text("counter")
+        (inputs / "counter.sdc").write_text("clock")
+        rows = [f"{hashlib.sha256((inputs / name).read_bytes()).hexdigest()}  input/{name}"
+                for name in ("mapped.v", "counter.sdc")]
+        (inputs.parent / "input.sha256").write_text("\n".join(rows) + "\n")
+        (inputs / "mapped.v").write_text("changed")
+        env = dict(os.environ, DOTFILES=str(tool), RUN=str(inputs.parent),
+                   OPENROAD_EXE=str(tool), OPENROAD_SHA256=digest, TECHNOLOGY="gf180")
+        result = subprocess.run(["make", "-C", str(LAB), "floorplan"], env=env,
+                                text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SHA-256 de entradas no coincide", result.stderr)
+        self.assertFalse(marker.exists())
+        self.assertFalse((inputs.parent / "floorplan").exists())
+
     def test_reports_reject_false_success(self):
         for stage in ("gds", "drc", "lvs"):
             (self.root / stage).mkdir()

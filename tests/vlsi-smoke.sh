@@ -4,7 +4,7 @@ set -Eeuo pipefail
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
-cp -- "$repo/tests/vlsi/"* "$work/"
+cp -- "$repo/tests/vlsi/"{counter.v,tb.v,counter.sby,counter.eqy,formal.v,counter.vhd} "$work/"
 cd "$work"
 eda() { bash "$repo/bin/dotfiles" eda "$@"; }
 eda verilator --lint-only --top-module counter counter.v

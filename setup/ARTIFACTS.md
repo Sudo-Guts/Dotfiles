@@ -101,3 +101,15 @@ Python usa el wheel x86_64 CPython 3.12 fijado por el lock ORFS y PyPI;
 no modifica Python del sistema. Los cuatro tipos reutilizan los recibos,
 activadores y diario C3/C4. No se adoptan instalaciones EDA externas ni
 se crean aliases globales. Evidencia y gates en [VLSI.md](VLSI.md).
+
+### Corrección de inmutabilidad OSS-1 (Línea A)
+
+La ejecución real de SBY importó módulos Python y creó/actualizó ocho
+archivos .pyc dentro del payload C4. La verificación posterior detectó
+la desviación y rechazó la reutilización: no se recalculó el recibo ni
+se borraron archivos. En el laboratorio temporal se restauró el activador
+C3, se conservó el payload alterado aparte y se preparó otra copia
+verificada. El despacho EDA fija PYTHONDONTWRITEBYTECODE=1 únicamente
+en el proceso hijo; la repetición real del smoke lógico, PDK y ASIC
+preservó las huellas C4. No cambia los binarios del bundle ni relaja
+la política de integridad.

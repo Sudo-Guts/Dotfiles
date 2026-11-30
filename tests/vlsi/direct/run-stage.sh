@@ -40,6 +40,17 @@ esac
 [[ "${RUN:-}" == /* && -d "$RUN" && ! -L "$RUN" && -d "$RUN/input" && ! -L "$RUN/input" ]] ||
     die "RUN debe ser un directorio absoluto de laboratorio, con input/."
 run="$(realpath -e -- "$RUN")"
+[[ -f "$run/input.sha256" && ! -L "$run/input.sha256" &&
+   -f "$run/input/mapped.v" && ! -L "$run/input/mapped.v" &&
+   -f "$run/input/counter.sdc" && ! -L "$run/input/counter.sdc" ]] ||
+    die "Faltan entradas regulares o input.sha256; usa lab.sh counter."
+mapfile -t hashes < "$run/input.sha256"
+[[ ${#hashes[@]} == 2 &&
+   "${hashes[0]}" =~ ^[0-9a-f]{64}[[:blank:]][[:blank:]]input/mapped\.v$ &&
+   "${hashes[1]}" =~ ^[0-9a-f]{64}[[:blank:]][[:blank:]]input/counter\.sdc$ ]] ||
+    die "Manifiesto de entrada invalido."
+(cd -- "$run"; sha256sum --check --strict --status input.sha256) ||
+    die "SHA-256 de entradas no coincide; conserva RUN y prepara otro."
 pdk="$("$dotfiles" eda pdk gf180)"
 if [[ "$stage" == floorplan ]]; then
     [[ -f "$run/input/mapped.v" && ! -L "$run/input/mapped.v" ]] || die "Falta netlist mapeada regular."

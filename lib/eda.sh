@@ -7,7 +7,7 @@ dotfiles_eda_environment() {
     env -u LD_LIBRARY_PATH -u LD_PRELOAD -u PYTHONPATH -u PYTHONHOME \
         -u GHDL_PREFIX -u VERILATOR_ROOT -u TCL_LIBRARY -u TK_LIBRARY \
         -u PDK -u PDK_ROOT -u BASH_ENV -u ENV -u PERL5LIB -u PERL5OPT \
-        PATH="$path" "$@"
+        PYTHONDONTWRITEBYTECODE=1 PATH="$path" "$@"
 }
 
 dotfiles_eda_exec() {
