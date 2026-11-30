@@ -248,8 +248,10 @@ se hace automáticamente. El repositorio debe estar sin cambios locales.
 Sigue el [procedimiento de migración de Core](setup/CORE_INSTALLATION_RELEASE.md)
 para esta entrega; no ejecutar extensiones físicas diferidas.
 
-La ubicación recomendada es `~/.dotfiles`, no una ruta obligatoria en los
-scripts. No clones encima, borres ni renombres una instalación activa.
+En Workstation la instalación definitiva utiliza exclusivamente el
+repositorio existente `~/.dotfiles`; los scripts siguen siendo portables.
+No clones encima, crees otro entorno permanente, borres ni renombres
+la instalación activa.
 Antes de actualizar, respalda datos y configuraciones personales fuera del
 repositorio, inspecciona `git status --short --branch`, `git remote -v` y
 el commit instalado; exige árbol limpio y origen correcto.
@@ -270,9 +272,12 @@ y los artefactos compatibles por versión tampoco se convierten en
 recibos C4 inventados. Revisa repositorios Zsh y colisiones de destinos.
 
 Si hay divergencia real, otros cambios locales o el preflight indica
-conflicto, detente: conserva el directorio y sus respaldos. Prepara un
-clon hermano, revisa los destinos C3 y usa `--migrate-state` solo si
-se confirma y autoriza migrar el historial/estado.
+conflicto, detente: conserva el directorio y sus respaldos. Resuelve el
+conflicto en el repositorio existente de forma explícita; no crees un clon
+hermano como solución ni uses `--migrate-state` para eludirlo.
+OpenROAD/OpenSTA, el flujo físico y la Línea B se incorporarán más tarde
+a la misma instalación mediante revisiones autorizadas, sin reinstalar
+Core ni mantener otra instancia.
 
 No traslades automáticamente ninguno de los árboles: los enlaces y
 registros anteriores pueden contener destinos absolutos; una futura

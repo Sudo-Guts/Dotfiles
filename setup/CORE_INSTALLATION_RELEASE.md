@@ -33,13 +33,39 @@ el catálogo de versiones. La configuración Neovim conserva su diseño: se
 corrige únicamente la adquisición explícita del registro Mason y se desactiva
 la caché de bytecode de Lazy que fallaba con rutas C4 largas.
 
+## Instalación única de Workstation
+
+La instalación definitiva parte del repositorio existente `~/.dotfiles`
+en v1.0.0. Se conserva su ruta, historial, configuraciones, enlaces,
+respaldos y estado. No crear clones hermanos, worktrees, HOME alternativos
+ni laboratorios como reemplazo permanente. Una copia de respaldo no es
+una segunda instalación y no se ejecutan instaladores desde ella.
+
+| Recurso | Ubicación / proveedor |
+| --- | --- |
+| Repositorio, configuración y scripts | `~/.dotfiles` existente |
+| Enlaces de configuración | `${XDG_CONFIG_HOME:-$HOME/.config}` y `~/.zshrc` |
+| Estado, inventario Mason e índice C3 | `${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/` |
+| Datos del editor, plugins, Mason y fuentes | `${XDG_DATA_HOME:-$HOME/.local/share}` |
+| Cachés | `${XDG_CACHE_HOME:-$HOME/.cache}` |
+| Artefactos administrados C4 | `~/.local/opt/dotfiles-artifacts`, activadores en `~/.local/bin` cuando corresponda |
+| Paquetes nativos de Noble | APT/dpkg; no duplicarlos en una instalación paralela |
+| OSS CAD Suite, ambos PDK y KLayout Python | Artefactos C4 fijados, dentro de la misma raíz administrada |
+
+Los límites de propiedad, la validación ABI y los recibos C3/C4 no cambian.
+Un proveedor anterior compatible puede conservarse según el contrato
+existente; no inventar recibos ni reclamar propiedad de archivos ajenos.
+Los directorios de proyectos HDL/ASIC no forman parte de la instalación
+y no se trasladan por la migración.
+
 ## Migración de Workstation desde v1.0.0
 
 Ejecutar como usuario normal, solo cuando se apruebe aplicar la entrega.
 Cerrar Neovim, Code y procesos que modifiquen configuraciones; no ejecutar
 otro instalador simultáneo. Mantener el clon activo en su ruta actual.
-No ejecutar el updater antiguo. Si el clon no existe, seguir la sección
-de instalación limpia. Si algún paso falla, detenerse antes del siguiente.
+No ejecutar el updater antiguo. Si el clon existente no es accesible,
+detenerse y recuperar su ruta; no sustituirlo por un clon nuevo.
+Si algún paso falla, detenerse antes del siguiente.
 
 ### 1. Diagnóstico y copia privada
 
@@ -53,6 +79,14 @@ git branch -vv
 printf '%s %s %s\n' "$ID" "$VERSION_ID" "$(uname -m)"
 python3 --version
 df -h "$HOME"
+printf 'XDG_CONFIG_HOME=%s\nXDG_DATA_HOME=%s\nXDG_STATE_HOME=%s\nXDG_CACHE_HOME=%s\n' \
+  "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_DATA_HOME:-$HOME/.local/share}" \
+  "${XDG_STATE_HOME:-$HOME/.local/state}" "${XDG_CACHE_HOME:-$HOME/.cache}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/install.state"
+if [ -f "$state" ]; then
+  sha256sum "$state"
+  grep -E '^(schema|applied_commit|pending_commit|riscv|docker|gnome|apache|ssh|avr|stm32)=' "$state"
+fi
 ```
 
 Confirmar Ubuntu 24.04, x86_64, CPython 3.12, origen
@@ -71,6 +105,26 @@ Workstation, sin publicar datos ni credenciales. No basta un snapshot
 de root si HOME está en otro subvolumen. No es necesario eliminar datos
 ni restaurar el respaldo para una actualización normal.
 
+La copia debe incluir, como mínimo comprobable:
+
+- El directorio completo `~/.dotfiles`, incluida su carpeta `.git` y
+  los archivos locales, incluso ignorados.
+- Los destinos XDG vigentes, `~/.zshrc`, `~/.local/bin`, los árboles
+  anteriores del instalador (p. ej. `~/.local/opt`, `~/.local/kitty.app`)
+  y cualquier ubicación de herramientas declarada por el usuario.
+- El directorio de estado completo (no solamente install.state),
+  todos los `*.backup.*` hermanos de destinos administrados,
+  repositorios Zsh y configuración Git vigente (incluidos includes).
+- Los datos de usuario de las aplicaciones. Preservar enlaces como enlaces
+  y copiar también sus destinos reales si están fuera del respaldo.
+
+Verificar que el respaldo es legible, que los enlaces y metadatos están
+presentes y que el SHA-256 del estado copiado coincide con el original.
+No compartir el contenido de los respaldos; pueden contener datos privados.
+Registrar la rama, SHA y rutas XDG en una nota privada de recuperación.
+No basta guardar un nuevo install.state ni un respaldo exclusivo de root.
+
+
 ### 2. Avance Git explícito y sin reescribir historial
 
 El tag v1.0.0 corresponde a 5549df1c51ae9f38a702b5b82e97d9e4306ab939.
@@ -79,17 +133,31 @@ también lo es. Sustituir el valor de EXPECTED por el SHA completo
 publicado en el informe de entrega, no por un nombre móvil.
 
 ```bash
-cd "$HOME/.dotfiles"
-git fetch --no-tags origin refs/heads/dev:refs/remotes/origin/dev
-EXPECTED='<SHA COMPLETO DE LA ENTREGA>'
-test "$(git rev-parse origin/dev)" = "$EXPECTED"
-git merge-base --is-ancestor HEAD "$EXPECTED"
-git merge-base --is-ancestor 5549df1c51ae9f38a702b5b82e97d9e4306ab939 "$EXPECTED"
-test -z "$(git status --porcelain)"
+(
+  set -e
+  cd "$HOME/.dotfiles"
+  EXPECTED='<SHA COMPLETO DE LA ENTREGA>'
+  test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+  origin="$(git remote get-url origin)"
+  test "$origin" = https://github.com/Sudo-Guts/Dotfiles.git ||
+    test "$origin" = https://github.com/Sudo-Guts/Dotfiles
+  dirty="$(git status --porcelain=v1 --untracked-files=all)"
+  test -z "$dirty"
+  git fetch --no-tags origin refs/heads/dev:refs/remotes/origin/dev
+  test "$(git rev-parse origin/dev)" = "$EXPECTED"
+  git merge-base --is-ancestor HEAD "$EXPECTED"
+  git merge-base --is-ancestor 5549df1c51ae9f38a702b5b82e97d9e4306ab939 "$EXPECTED"
+  if git show-ref --verify --quiet refs/heads/dev; then
+    git merge-base --is-ancestor dev "$EXPECTED"
+  fi
+  printf 'Revision candidata verificada: %s\n' "$EXPECTED"
+)
 ```
 
-Ejecutar cada comprobación anterior con resultado satisfactorio antes
-de avanzar. Si origin/dev ya tiene una revisión posterior, revisar el
+Ejecutar el bloque anterior completo en Bash y avanzar solo si termina
+con código 0. Se comprueba el origen HTTPS indicado; si se usa un origen
+SSH u otro alias legítimo, verificarlo y adaptar únicamente esa comprobación
+de manera explícita. Si origin/dev ya tiene una revisión posterior, revisar el
 nuevo candidato; no aplicar una revisión distinta por omisión.
 
 Si ya se usa dev, continuar con el fast-forward. Si se usa main o un
@@ -101,21 +169,35 @@ agregar su seguimiento local con `git remote set-branches --add origin dev`
 después de verificar origen y SHA.
 
 ```bash
-# Solo si dev local no existe:
-git switch -c dev --track origin/dev
-# O, si ya existe y no estás en dev:
-# git merge-base --is-ancestor dev "$EXPECTED"
-# git switch dev
-
-# Una vez en dev:
-git merge --ff-only "$EXPECTED"
-git rev-parse HEAD
-git status --short --branch
-git branch -vv
+(
+  set -e
+  cd "$HOME/.dotfiles"
+  EXPECTED='<SHA COMPLETO DE LA ENTREGA>'
+  test "$(git rev-parse origin/dev)" = "$EXPECTED"
+  dirty="$(git status --porcelain=v1 --untracked-files=all)"
+  test -z "$dirty"
+  git merge-base --is-ancestor HEAD "$EXPECTED"
+  if git show-ref --verify --quiet refs/heads/dev; then
+    git merge-base --is-ancestor dev "$EXPECTED"
+    upstream="$(git for-each-ref --format='%(upstream:short)' refs/heads/dev)"
+    test -z "$upstream" || test "$upstream" = origin/dev
+    git switch --no-overwrite-ignore dev
+  else
+    git switch --no-overwrite-ignore -c dev --track origin/dev
+  fi
+  git merge --ff-only --no-overwrite-ignore "$EXPECTED"
+  test "$(git rev-parse HEAD)" = "$EXPECTED"
+  dirty="$(git status --porcelain=v1 --untracked-files=all)"
+  test -z "$dirty"
+  git status --short --branch
+  git branch -vv
+)
 ```
 
 Comprobar HEAD=EXPECTED, árbol limpio y upstream origin/dev antes de
-usar update en el futuro. No cambiar automáticamente un upstream
+usar update en el futuro. No usar --force ni sobrescribir archivos ignorados.
+Los enlaces compatibles deben seguir resolviendo al mismo repositorio;
+no volver a enlazar manualmente. No cambiar automáticamente un upstream
 distinto. Si dev no tiene upstream, se puede configurar expresamente
 `git branch --set-upstream-to=origin/dev dev` tras verificar el origen.
 
@@ -180,7 +262,8 @@ bash bin/dotfiles doctor
 bash bin/dotfiles check --nvim
 ```
 
-La primera y segunda instalación deben terminar correctamente y conservar
+La segunda ejecución es únicamente la comprobación inicial de idempotencia,
+no una reinstalación desde cero. Ambas deben terminar correctamente y conservar
 el estado, las preferencias gráficas y las selecciones. No ejecutar con sudo;
 el instalador solicita privilegios solo al gestionar paquetes/servicios.
 No lanzar update como sustituto de la migración anterior. Tras la instalación,
@@ -198,9 +281,32 @@ consultar `bash bin/dotfiles backups`, inspeccionar el ID y
 No borrar install.state, caches ajenas ni respaldos, no hacer reset de Git.
 La recuperación C3 es por objeto, no revierte APT ni todo Workstation.
 
-## Instalación limpia
+## Integración posterior (misma instalación)
 
-Solo si no existe el clon ni una instalación activa:
+Tras confirmar Core en Workstation, las siguientes entregas se incorporarán
+por revisión aprobada de `dev` sobre `~/.dotfiles`. OpenROAD/OpenSTA y el
+flujo físico usarán los proveedores verificados y el catálogo/estado C3-C4
+existente. No se habilitarán sus gates hasta contar con evidencia de cada
+capacidad. Open PDKs sigue siendo la única referencia tecnológica; ambos
+PDK actualmente administrados se conservan y reutilizan. Los scripts del
+laboratorio son auxiliares descartables de validación, no un proveedor
+permanente de Core.
+
+La incorporación futura debe planificarse como actualización incremental:
+reutilizar paquetes, recibos, configuraciones y artefactos compatibles;
+instalar únicamente lo que falte o sea necesario reconciliar. No borrar
+estado, reinstalar toda la base, crear otra raíz EDA ni exportar
+globalmente PATH/LD_LIBRARY_PATH/PDK_ROOT. No ejecutar todavía dicha
+integración: su proveedor y validación serán una intervención posterior.
+
+La Línea B (Desktop) seguirá el mismo repositorio y ruta XDG; se integrará
+como capacidad explícita e independiente de Core cuando se apruebe.
+No iniciar cambios de sesión, GNOME o ricing como parte de esta migración.
+
+## Instalación limpia (solo para equipos sin instalación previa)
+
+Esta sección no aplica a Workstation actual. Solo si no existe el clon ni
+una instalación activa en otro equipo:
 
 ```bash
 git clone --branch dev --single-branch https://github.com/Sudo-Guts/Dotfiles.git "$HOME/.dotfiles"
@@ -210,7 +316,7 @@ bash bin/dotfiles plan
 ```
 
 Comprobar el SHA publicado y seguir el paso 3. Si el destino existe,
-usar migración o revisar el conflicto, nunca clonar encima.
+usar la migración in situ o revisar el conflicto, nunca clonar encima.
 
 ## Alcance de las evidencias
 

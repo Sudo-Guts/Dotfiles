@@ -58,8 +58,10 @@ con `prepare`, sin reemplazar payloads ni crear recibos nuevos si no
 es necesario.
 
 En una sesión normal de usuario, con el repositorio dev verificado.
-Si Workstation conserva v1.0.0, usar un clon separado para las pruebas,
-no cambiar el clon activo. Reservar espacio en disco (no tmpfs):
+Si Workstation conserva v1.0.0, estas instrucciones solo aplican a
+un entorno de pruebas desechable autorizado, no a la instalación
+definitiva. Para migrar Workstation usar exclusivamente el repositorio
+existente según CORE_INSTALLATION_RELEASE.md. Reservar espacio en disco (no tmpfs):
 
 ```bash
 set -Eeuo pipefail
