@@ -207,3 +207,54 @@ VLSI-Project/
 Makefile futuro: objetivos independientes lint, sim, fpv, synth, lec, gls, floorplan, placement, cts, routing, sta, drc, lvs y gdsii. technology.mk identifica familia/revisión/variante/biblioteca/esquinas, sin rutas personales absolutas ni datos PDK en Git. ORFS es el flujo físico. El contador síncrono es primer diseño integral de validación, no se publican sus plantillas ahora.
 
 **Dictamen V0:** formal/síntesis/HDL con OSS-1 validados preliminarmente en Debian13; proveedores individuales Verible, VHDL LS, VSG y KLayout Python comprobados en alcance pequeño. ORFS/OpenROAD/PDK/Magic/Netgen son candidatos documentales, con bloqueo concreto de integridad de prebuilt OpenROAD, compatibilidad tecnológica y validación real de DRC/LVS. No se habilita un módulo VLSI ni se levanta el bloqueo GHDL de Arch. No se modifica Workstation. La siguiente intervención requiere aprobación.
+
+## V0.1 — Proveedor OpenROAD y Noble (29 de noviembre de 2026)
+
+Se mantiene la combinación candidata de V0: ORFS
+`8ba54e723175036fbe1a3541c7a1141cfc4f83b9`, OpenROAD
+`93e80ffb10e39dc3ab0a8aca889c84f5a0ba8e3b`, OpenSTA
+`39f9dec68a07d658b38d7d99a493479e077c1c30` y OSS-1. Docker no es
+obligatorio. No se ha instalado ningún módulo EDA definitivo.
+
+**Procedencia:** se consultó el [índice oficial antiguo de Precision
+Innovations](https://github.com/Precision-Innovations/OpenROAD/releases):
+26Q1 remite a VaultLink sin assets; la release 2024-12-14 tiene Debian 11
+y Ubuntu 20.04/22.04, sin digest de asset ni binario Noble. VaultLink
+sigue sin proporcionar un digest verificable vinculado al SHA requerido.
+No se sustituyó por una release antigua.
+
+**Ruta fuente seleccionada:** checkout Git exacto de OpenROAD y submódulo
+OpenSTA comprobados. El archivo MODULE.bazel.lock de esa revisión tiene
+SHA-256 `4f90db4ebd892c01a3f39ace7542ba49306908420c08d040b13c3d5ae34e009b`.
+Se descargó [Bazel 9.3.2 linux-x86_64](https://github.com/bazelbuild/bazel/releases/tag/9.3.2)
+(65,864,783 bytes; SHA-256 oficial
+`2e14c55c298752d71e8a0bbd762665ffce5966c9ad00ec5d1a8b82a58e7bfa06`)
+y se comprobó su versión en Noble. Se intentó construir el tar CLI con
+dos trabajos, revisión estampada, lockfile estricto y sin caché remota
+de compilación; todo en aislamiento de usuario y sin ejecutar el
+DependencyInstaller administrativo. Primero falló la confianza TLS de
+Java; con el almacén de CA confiable del entorno, y después la CA de Git
+en el aislamiento (sin desactivar verificación TLS), se llegó a analizar
+el target tarfile (108 paquetes cargados, 23 targets configurados
+en la última evidencia observada). La continuación del intento fue
+bloqueada por revisión de seguridad por posible telemetría externa.
+No se afirma que se haya generado un binario. Requiere una VM Noble
+con dependencias, conectividad auditada, telemetría controlada y más
+tiempo/disco de compilación. El hash de fuentes no equivale al hash de
+un paquete construido.
+
+**OSS-1:** se verificó de nuevo el tar oficial de la tabla V0 y se
+extrajo mediante el extractor endurecido C4.1 con límites explícitos
+30,000 entradas y 4 GiB; resultado 2.5 GiB. Con Ubuntu Base 24.04.5
+x86_64/glibc 2.39, HOME temporal y PATH solo del proceso (sin variables
+globales) se ejecutaron Yosys 0.71+140 (`0aea618d4`), slang_version
+12.1.0+42710c788, síntesis genérica de contador 4 bits con ABC
+(10 celdas, netlist no vacío) y consulta de versión GHDL 7.0.0-dev LLVM.
+La extracción y este smoke test pasaron. No hubo simulación física,
+DRC/LVS, ejecución completa de ORFS ni levantamiento del bloqueo GHDL
+nativo de Arch. El catálogo no activa OSS-1 todavía.
+
+**Dictamen:** procedencia de la ruta fuente y OSS-1 en Noble reforzadas;
+el gate de OpenROAD/ORFS RTL-to-GDSII **sigue abierto** hasta contar con
+binario verificable y prueba del flujo sobre plataformas fijadas. No
+equiparar disponibilidad de fuente con interoperabilidad.
