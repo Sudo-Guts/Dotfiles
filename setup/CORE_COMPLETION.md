@@ -22,13 +22,22 @@ su sustitución. No se modifica Desktop ni Neovim.
   y 1 omitida por ausencia de clang-format; contrato Mason en Lua
   satisfactorio sin descargas de paquetes. GCC/G++ 14.2, Python
   3.13 del sistema, Zsh 5.9 y Node 24 del runtime ejecutaron pruebas
-  pequeñas. SSH: sólo identificación de versión.
+  pequeñas. La preparación explícita del editor se limitó a 240 s:
+  36 de los 40 plugins coincidieron exactamente con lazy-lock.json;
+  no se completaron telescope.nvim, telescope-ui-select.nvim,
+  trouble.nvim y which-key.nvim. No se alcanzó una instalación
+  completa de Mason. SSH: sólo identificación de versión.
 - APT/Pacman, selección y persistencia opcional, recuperación,
   plataforma y CLI: pruebas aisladas con gestores simulados; no
   equivalen a instalar Noble, servir Apache/SSH o ejecutar Docker.
   AVR/RISC-V no están instalados en el ejecutor. Se comprobó
   documentalmente Noble (Universe para AVR/RISC-V), y soporte Noble
   del [proveedor Docker](https://docs.docker.com/engine/install/ubuntu/).
+- Regresión Python: 184 casos satisfactorios y 1 omitido por
+  clang-format, contando los casos nuevos sin duplicar reejecuciones.
+  Instalación/actualización: 18 casos de la suite previa y el caso
+  nuevo de selección persistente de todos los opcionales. También
+  pasaron las pruebas shell de estado, CLI, enlaces y GNOME.
 - OpenROAD/OpenSTA, Magic y Netgen no ejecutados. No se generó un
   GDS propio del contador ni se certificó DRC/LVS/STA de ningún bloque.
 
@@ -44,12 +53,19 @@ defecto tiene 3.13 y debe rechazarlo. Los labs antiguos se completan
 con `prepare`, sin reemplazar payloads ni crear recibos nuevos si no
 es necesario.
 
-En una sesión normal de usuario, con el repositorio dev verificado:
+En una sesión normal de usuario, con el repositorio dev verificado.
+Si Workstation conserva v1.0.0, usar un clon separado para las pruebas,
+no cambiar el clon activo. Reservar espacio en disco (no tmpfs):
 
 ```bash
 set -Eeuo pipefail
+validation=$(mktemp -d "$HOME/guts-validation.XXXXXXXX")
+git clone --branch dev --single-branch https://github.com/Sudo-Guts/Dotfiles.git "$validation/repo"
+cd "$validation/repo"
+git status --short --branch
+git rev-parse HEAD
 repo=$(pwd -P)
-lab=$(mktemp -d)
+lab=$(mktemp -d "$HOME/guts-vlsi.XXXXXXXX")
 for module in oss-cad pdk-gf180 pdk-sky130; do
   bash "$repo/tests/vlsi/lab.sh" "$lab" prepare "$module"
 done
@@ -145,6 +161,15 @@ make -C "$REPO/tests/vlsi/direct" placement cts routing sta
 make -C "$REPO/tests/vlsi/direct" gds drc lvs
 ```
 
+Comprobar de nuevo las huellas del laboratorio tras la ejecución física
+(conservar los resultados también en caso de fallo):
+
+```bash
+for module in oss-cad pdk-gf180 pdk-sky130; do
+  bash "$REPO/tests/vlsi/lab.sh" "$LAB" verify "$module"
+done
+```
+
 Guardar logs, DEF/ODB/Verilog/CDL/SPEF y bases DRC/LVS, no sólo códigos
 de salida. Confirmar setup/hold, rutas, power/body pins, top, negativos
 DRC/LVS, prueba con Magic y Netgen, y LEC/GLS de la netlist posruta de
@@ -160,7 +185,17 @@ OpenROAD. La plantilla productiva sigue con gates.
 Los dos bloques de instalación permanecen pendientes. Preparar una
 VM Noble con grupos de sistema completos, APT firmado y repositorios
 main/universe; comprobar `apt-cache policy` para las dependencias
-antes de aplicar. Las pruebas APT y las selecciones son simuladas;
+antes de aplicar. Ejemplo de diagnóstico sin instalar ni actualizar
+índices:
+
+```bash
+apt-cache policy python3 python3-venv tcl zstd magic klayout netgen-lvs \
+  gcc-avr binutils-avr avr-libc avrdude gcc-riscv64-unknown-elf \
+  binutils-riscv64-unknown-elf gdb-multiarch qemu-system-misc apache2 openssh-server
+```
+
+Si faltan índices, la disponibilidad es desconocida, no inexistente.
+Docker requiere su repositorio firmado si se selecciona. Las pruebas APT y las selecciones son simuladas;
 la instalación real de servicios y toolchains queda para esa VM.
 El [informe D1](NOBLE_VALIDATION.md) documenta el postinst fontconfig
 bloqueado por el mapeo de grupos, y V0.1/V6 documentan las restricciones
@@ -196,7 +231,7 @@ repositorios Zsh y estado/índice C3, revisar `git status --short --branch`
 y origen. Con la revisión Core aprobada, avanzar únicamente por
 fast-forward de un clon dev limpio; conservar las otras ramas/tags.
 Si el clon está en otra rama, no ejecutar el updater antiguo ni cambiarla
-automáticamente. Consulta la [migración del README](../README.md#Migración-futura-desde-v100-en-dotfiles).
+automáticamente. Consulta la [migración del README](../README.md#migración-futura-desde-v100-en-dotfiles).
 
 Revisar plan, no aplicar si hay bloqueos ni usar --migrate-state para
 eludirlos. Sólo con árbol limpio y autorización de aplicar, usar el
