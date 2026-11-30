@@ -331,6 +331,34 @@ exec "{MV}" "$@"
         for f in self.index.rglob("values"):
             self.assertNotIn(b"fixture-only", f.read_bytes())
 
+    def test_git_query_preserves_status_and_nul_records(self):
+        # Se prueba el mismo transporte usado por plan, doctor y restore;
+        # no se confunden un valor vacío, clave ausente y error de Git.
+        code = r"""
+source lib/common.sh
+source lib/state.sh
+source lib/git-config.sh
+dotfiles_git_read() {
+    case "$2" in
+        values) printf 'one\0\0line\nbreak\0'; return 0 ;;
+        absent) return 1 ;;
+        invalid) return 4 ;;
+        truncated) printf 'incomplete'; return 1 ;;
+    esac
+}
+for ((i=0; i<40; i++)); do
+    dotfiles_git_config_query values
+    [[ ${#DOTFILES_GIT_VALUES[@]} == 3 && "${DOTFILES_GIT_VALUES[0]}" == one &&
+       -z "${DOTFILES_GIT_VALUES[1]}" && "${DOTFILES_GIT_VALUES[2]}" == $'line\nbreak' ]]
+    if dotfiles_git_config_query absent; then exit 97; else [[ $? == 1 ]]; fi
+    [[ ${#DOTFILES_GIT_VALUES[@]} == 0 ]]
+    if dotfiles_git_config_query invalid; then exit 97; else [[ $? == 4 ]]; fi
+    if dotfiles_git_config_query truncated; then exit 97; else [[ $? == 2 ]]; fi
+    [[ ${#DOTFILES_GIT_VALUES[@]} == 0 ]]
+done
+"""
+        self.invoke([BASH, "-c", code])
+
     def test_git_scope_xdg_override_and_includes(self):
         xdg = self.config / "git/config"
         xdg.parent.mkdir()

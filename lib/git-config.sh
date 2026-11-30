@@ -29,16 +29,28 @@ dotfiles_git_config_file() {
     done
 }
 
-# Leer salida NUL sin sustitucion de comando (que descartaria los NUL).
-# wait conserva el codigo 1 de clave ausente y distingue los errores reales.
+# Leer los NUL y el código de salida en el mismo flujo. Evita depender
+# de wait sobre una sustitución de proceso que Bash puede haber recogido
+# al cerrar el descriptor (intermitente bajo carga). Sin archivos temporales.
 dotfiles_git_config_query() {
-    local fd pid code
+    local marker="GUTS_GIT_STATUS_${BASHPID}_${RANDOM}_${RANDOM}:" last code
+    local -a records=()
     DOTFILES_GIT_VALUES=()
-    exec {fd}< <(dotfiles_git_read config "$@" 2>/dev/null)
-    pid=$!
-    mapfile -d '' -t DOTFILES_GIT_VALUES <&"$fd"
-    exec {fd}<&-
-    if wait "$pid"; then return 0; else code=$?; fi
+    if ! mapfile -d '' -t records < <(
+        if dotfiles_git_read config "$@" 2>/dev/null; then
+            printf '%s0\0' "$marker"
+        else
+            printf '%s%s\0' "$marker" "$?"
+        fi
+    ); then
+        return 2
+    fi
+    (( ${#records[@]} >= 1 )) || return 2
+    last="${records[-1]}"
+    [[ "$last" == "$marker"* ]] || return 2
+    code="${last#"$marker"}"
+    [[ "$code" =~ ^(0|[1-9][0-9]{0,2})$ ]] && (( code <= 255 )) || return 2
+    DOTFILES_GIT_VALUES=("${records[@]:0:${#records[@]}-1}")
     return "$code"
 }
 
