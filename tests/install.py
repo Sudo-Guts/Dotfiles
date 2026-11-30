@@ -306,7 +306,7 @@ exec "{GIT}" "$@"
         # El doctor de esta fixture usa herramientas simuladas; OSS real se
         # comprueba aparte con tests/vlsi-smoke.sh y tests/eda.py.
         with (repo / "lib/eda.sh").open("a") as handle:
-            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\n')
+            handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\ndotfiles_pdk_payload_check() { return 0; }\n')
         self.git(repo, "add", "lib/eda.sh")
         # Conservar gsettings como guardia de llamadas graficas, nunca como
         # herramienta falsa exitosa que oculte una dependencia de doctor.

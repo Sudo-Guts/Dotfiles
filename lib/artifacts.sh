@@ -5,6 +5,7 @@
 dotfiles_artifact_contract() {
     ART_MANAGED_ONLY=0
     case "$1" in
+        pdk-gf180|pdk-sky130) ART_VERSION="$PDK_VERSION"; ART_MIN="$PDK_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         oss-cad) ART_VERSION="$OSS_CAD_VERSION"; ART_MIN="$OSS_CAD_VERSION"; ART_CMD=""; ART_EXEC=libexec/verilator_bin; ART_MANAGED_ONLY=1 ;;
         nvim) ART_VERSION="$NVIM_VERSION"; ART_MIN="$NVIM_MIN_VERSION"; ART_CMD=nvim; ART_EXEC=bin/nvim ;;
         kitty) ART_VERSION="$KITTY_VERSION"; ART_MIN="$KITTY_MIN_VERSION"; ART_CMD=kitty; ART_EXEC=bin/kitty ;;
@@ -37,7 +38,7 @@ dotfiles_artifact_catalog() {
         [[ "$name" == "$module" && "$version" == "$ART_VERSION" && ( "$cpu" == "$arch" || "$cpu" == any ) ]] || continue
         dotfiles_artifact_url_valid "$url" || return 1
         [[ -z "$extra" &&
-           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip ) &&
+           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip || "$format" == pdk ) &&
            "$root" =~ ^[[:alnum:]_.-]+$ && ( "$glibc" == - || "$glibc" =~ ^[0-9]+\.[0-9]+$ ) &&
            "$size" =~ ^[1-9][0-9]*$ ]] || return 1
         entries="${entries:-20000}"; bytes="${bytes:-4294967296}"
@@ -47,7 +48,54 @@ dotfiles_artifact_catalog() {
         ART_ARCH="$cpu"; ART_URL="$url"; ART_SHA="$sha"; ART_FORMAT="$format"; ART_STRIP="$root"; ART_GLIBC="$glibc"; ART_SIZE="$size"
         count=$((count + 1))
     done < "$DOTFILES_ROOT/setup/artifacts.conf"
-    (( count == 1 ))
+    (( count == 1 )) || return 1
+    if [[ "$ART_FORMAT" == pdk ]]; then
+        dotfiles_pdk_lock "$module"
+    fi
+}
+
+# SHA agregado identifica la lista canonica de assets, no se presenta como
+# hash upstream. Cada descarga tiene su SHA-256 oficial independiente.
+dotfiles_pdk_lock() {
+    local module="$1" family expected rows row name url sha size extra filename total=0
+    local -A seen=()
+    case "$module" in
+        pdk-gf180) family=gf180mcu; expected="common.tar.zst gf180mcu_fd_io.tar.zst gf180mcu_fd_pr.tar.zst gf180mcu_fd_sc_mcu9t5v0.tar.zst" ;;
+        pdk-sky130) family=sky130; expected="common.tar.zst sky130_fd_io.tar.zst sky130_fd_pr.tar.zst sky130_fd_sc_hd.tar.zst" ;;
+        *) return 1 ;;
+    esac
+    [[ "$ART_ARCH" == any && "$ART_STRIP" == - ]] || return 1
+    rows="$(grep "^$module|" "$DOTFILES_ROOT/setup/pdk-assets.conf")" || return 1
+    [[ "$(printf '%s\n' "$rows" | sha256sum | cut -d' ' -f1)" == "$ART_SHA" ]] || return 1
+    mapfile -t ART_PDK_ROWS <<< "$rows"
+    (( ${#ART_PDK_ROWS[@]} == 4 )) || return 1
+    for row in "${ART_PDK_ROWS[@]}"; do
+        IFS='|' read -r name url sha size extra <<< "$row"
+        filename="${url##*/}"
+        [[ "$name" == "$module" && -z "$extra" &&
+           "$url" == "https://github.com/fossi-foundation/ciel-releases/releases/download/$family-2fdf40d5736413bb321c31418462aefc17b919b8/$filename" &&
+           " $expected " == *" $filename "* && ! ${seen[$filename]+yes} &&
+           "$sha" =~ ^[a-f0-9]{64}$ && "$size" =~ ^[1-9][0-9]{0,9}$ ]] || return 1
+        seen[$filename]=1
+        total=$((total + size))
+    done
+    [[ "$total" == "$ART_SIZE" && "$ART_URL" == "https://github.com/fossi-foundation/ciel-releases/releases/download/$family-2fdf40d5736413bb321c31418462aefc17b919b8/common.tar.zst" ]]
+}
+
+dotfiles_pdk_extract() {
+    local module="$1" stage="$2" payload="$3" row name url sha size extra target
+    local -a archives=()
+    mkdir -- "$stage/parts"
+    for row in "${ART_PDK_ROWS[@]}"; do
+        IFS='|' read -r name url sha size extra <<< "$row"
+        target="$stage/parts/${url##*/}"
+        download "$url" "$target" || return 1
+        [[ "$(stat -c %s -- "$target")" == "$size" ]] &&
+            printf '%s  %s\n' "$sha" "$target" | sha256sum --check --status || return 1
+        archives+=("$target")
+    done
+    python3 "$DOTFILES_ROOT/lib/archive.py" extract-pdk "$payload" "$module" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "${archives[@]}" || return 1
+    rm -r -- "$stage/parts"
 }
 
 dotfiles_artifact_root() {
@@ -129,7 +177,7 @@ dotfiles_artifact_active() {
     local arch
     arch="$(uname -m)"
     if [[ "$arch" == arm64 ]]; then arch=aarch64; fi
-    [[ "$RECEIPT_ARCH" == "$arch" || ( "$module" == fonts && "$RECEIPT_ARCH" == any ) ]] || die "Payload active de otra arquitectura."
+    [[ "$RECEIPT_ARCH" == "$arch" || ( ( "$module" == fonts || "$module" == pdk-gf180 || "$module" == pdk-sky130 ) && "$RECEIPT_ARCH" == any ) ]] || die "Payload active de otra arquitectura."
     ART_INSTALLED="$target"
 }
 
@@ -192,6 +240,11 @@ dotfiles_artifact_abi() {
 
 dotfiles_artifact_payload_check() {
     local module="$1" payload="$2" expected="$3" arch="$4" observed
+    if [[ "$module" == pdk-gf180 || "$module" == pdk-sky130 ]]; then
+        source "$DOTFILES_ROOT/lib/eda.sh"
+        dotfiles_pdk_payload_check "$module" "$payload" || die "PDK incompleto o incompatible."
+        return 0
+    fi
     if [[ "$module" == oss-cad ]]; then
         python3 "$DOTFILES_ROOT/lib/archive.py" elf "$payload/$ART_EXEC" "$arch" || die "Arquitectura OSS CAD incompatible."
         source "$DOTFILES_ROOT/lib/eda.sh"
@@ -308,13 +361,17 @@ dotfiles_artifact_install() (
         payload="$stage/payload"
         mkdir -- "$payload"
         log "Descargando $module $ART_VERSION ($ART_ARCH)..."
-        download "$ART_URL" "$archive" || die "Descarga incompleta; referencia anterior intacta."
-        [[ "$(stat -c %s -- "$archive")" == "$ART_SIZE" ]] &&
-            printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
-            die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
-        if [[ "$module" == vscode ]]; then policy=vscode; fi
-        python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
-            die "Archivo de $module incompatible; referencia anterior intacta."
+        if [[ "$ART_FORMAT" == pdk ]]; then
+            dotfiles_pdk_extract "$module" "$stage" "$payload" || die "Assets PDK incompatibles; referencia anterior intacta."
+        else
+            download "$ART_URL" "$archive" || die "Descarga incompleta; referencia anterior intacta."
+            [[ "$(stat -c %s -- "$archive")" == "$ART_SIZE" ]] &&
+                printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
+                die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
+            if [[ "$module" == vscode ]]; then policy=vscode; fi
+            python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
+                die "Archivo de $module incompatible; referencia anterior intacta."
+        fi
         dotfiles_artifact_payload_check "$module" "$payload" "$ART_VERSION" "$ART_ARCH"
         if [[ "$module" == kitty ]]; then
             [[ ! -e "$payload/guts-kitty.desktop" && ! -L "$payload/guts-kitty.desktop" ]] || die "Lanzador inesperado en paquete."
@@ -337,7 +394,7 @@ dotfiles_artifact_install() (
             [[ ! -e "$payload/.version" && ! -L "$payload/.version" ]] || die "Marcador inesperado en paquete."
             printf 'v%s\n' "$ART_VERSION" > "$payload/.version"
         fi
-        rm -- "$archive"
+        if [[ "$ART_FORMAT" != pdk ]]; then rm -- "$archive"; fi
         fingerprint="$(dotfiles_object_fingerprint "$payload")" || die "No se pudo verificar el payload."
         (umask 077; printf '%s|%s|%s|%s|%s\n' "$ART_VERSION" "$ART_ARCH" "$ART_SHA" "$ART_URL" "$fingerprint" > "$stage/receipt")
         [[ ! -e "$container" && ! -L "$container" ]] || die "Aparecio un payload concurrente."

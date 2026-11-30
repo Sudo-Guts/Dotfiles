@@ -68,3 +68,6 @@ FASTFETCH_VERSION="2.72.0"
 
 # V1-V3: un unico bundle para herramientas EDA aisladas.
 OSS_CAD_VERSION="2026.11.29"
+
+# V4: release Ciel de open-pdks 2fdf40d5736413bb321c31418462aefc17b919b8.
+PDK_VERSION="2026.11.20"

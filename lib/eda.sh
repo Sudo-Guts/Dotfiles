@@ -41,6 +41,36 @@ PY
     done
 }
 
+dotfiles_pdk_payload_check() {
+    local module="$1" payload="$2" variant library corner base
+    local -a variants corners
+    case "$module" in
+        pdk-gf180)
+            variants=(gf180mcuA gf180mcuB gf180mcuC gf180mcuD)
+            library=gf180mcu_fd_sc_mcu9t5v0
+            corners=(tt_025C_5v00 ff_n40C_5v50 ss_125C_4v50) ;;
+        pdk-sky130)
+            variants=(sky130A sky130B)
+            library=sky130_fd_sc_hd
+            corners=(tt_025C_1v80) ;;
+        *) return 1 ;;
+    esac
+    for variant in "${variants[@]}"; do
+        base="$payload/$variant"
+        [[ -s "$base/libs.tech/magic/$variant.tech" &&
+           -s "$base/libs.tech/netgen/setup.tcl" &&
+           -s "$base/libs.ref/$library/lef/$library.lef" &&
+           -s "$base/libs.ref/$library/gds/$library.gds" &&
+           -s "$base/libs.ref/$library/techlef/${library}__nom.tlef" &&
+           -s "$base/libs.ref/$library/verilog/$library.v" &&
+           -s "$base/libs.ref/$library/verilog/primitives.v" &&
+           -s "$base/libs.ref/$library/cdl/$library.cdl" ]] || return 1
+        for corner in "${corners[@]}"; do
+            [[ -s "$base/libs.ref/$library/lib/${library}__$corner.lib" ]] || return 1
+        done
+    done
+}
+
 # Ruta absoluta de un payload administrado, no de un ejecutable arbitrario.
 # El diario comprueba propiedad de active; doctor verifica toda la huella.
 dotfiles_eda_payload() {
@@ -59,8 +89,12 @@ dotfiles_eda_dispatch() {
     local tool="${1:---help}" payload
     case "$tool" in
         --help|-h)
-            printf '%s\n' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
+            printf '%s\n' 'Uso: dotfiles eda pdk <gf180|sky130>' 'Uso: dotfiles eda <verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst> [args]' 'La suite no modifica PATH ni bibliotecas globales.'
             return 0 ;;
+        pdk)
+            [[ $# == 2 && ( "$2" == gf180 || "$2" == sky130 ) ]] || die "Uso: dotfiles eda pdk <gf180|sky130>"
+            dotfiles_eda_payload "pdk-$2"
+            return $? ;;
         verilator|iverilog|vvp|ghdl|sby|eqy|z3|yosys|yosys-abc|vcd2fst) ;;
         *) die "Herramienta EDA desconocida o no aprobada: $tool" ;;
     esac

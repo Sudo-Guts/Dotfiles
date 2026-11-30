@@ -46,6 +46,11 @@ for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     if dotfiles_artifact_contract "$module"; then
         if ! (dotfiles_artifact_status "$module" 1); then pending "Artefacto $module: recibo o activadores incompatibles."; fi
     fi
+    if [[ "$module" == pdk-gf180 || "$module" == pdk-sky130 ]]; then
+        if ! (payload="$(dotfiles_eda_payload "$module" 0)" && dotfiles_pdk_payload_check "$module" "$payload"); then
+            pending "$module: proveedor administrado incompleto."
+        fi
+    fi
     if [[ "$module" == oss-cad ]]; then
         if ! (payload="$(dotfiles_eda_payload oss-cad 0)" && dotfiles_eda_oss_check "$payload" "$OSS_CAD_VERSION"); then
             pending "OSS CAD Suite: falta proveedor administrado con herramientas compatibles."

@@ -282,3 +282,31 @@ C3 registra active una vez, segunda activación reutiliza el artefacto.
 `tests/vlsi-smoke.sh` verifica lint, contador síncrono, RTL/GLS,
 FPV y LEC, Slang, GHDL y forma de onda; las mutaciones didácticas
 son rechazadas por simulación, SBY y EQY. No certifica SDF ni signoff.
+
+## V4 — datos PDK administrados
+
+Dos módulos obligatorios, pdk-gf180 y pdk-sky130, usan ocho assets oficiales
+de la revisión open-pdks 2fdf40d5736413bb321c31418462aefc17b919b8
+(20 nov 2026), fijados individualmente en setup/pdk-assets.conf.
+No se usa Ciel enable ni se instala un gestor global. El digest en
+artifacts.conf identifica la lista canónica de cuatro assets de cada
+familia (no es un digest upstream del tar combinado). Cada asset
+comprueba SHA-256 oficial y tamaño antes de descomprimir. Se acota
+zstd, se reutiliza el extractor C4.1 en un temporal por parte, se
+rechazan solapamientos y variantes extrañas, y sólo se activa la
+unión completa mediante el diario C3.
+
+GF180 incluye A/B/C/D con datos comunes, IO, PR y 9t5v0; SKY130 incluye
+A/B con datos comunes, IO, PR y HD. No se presentan como PDK completos
+para todas las macroceldas: SRAM y bibliotecas adicionales no están
+incluidas. El contenido de las familias data no tiene ABI de CPU.
+`dotfiles eda pdk gf180` y `dotfiles eda pdk sky130` devuelven rutas
+administradas; no exportan PDK_ROOT ni PDK. Las variantes se seleccionan
+por proyecto y nunca se mezclan.
+
+Evidencia: ocho SHA-256 oficiales y tamaños verificados, extracción
+y activación real de ambos payloads, segundo ciclo sin descarga.
+Pruebas negativas de lista modificada y solapamiento de archivos.
+El contador mapeado con Yosys/ABC a Liberty TT de gf180mcuC 9t5v0
+y sky130A HD pasa GLS funcional con modelos Verilog de su propia
+biblioteca (sin SDF). No se confunde mapeo funcional con signoff.

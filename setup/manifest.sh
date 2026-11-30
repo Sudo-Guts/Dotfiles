@@ -32,8 +32,8 @@ DOTFILES_LINK_DESTINATIONS=(
 # C4: activadores de artefactos; NO se aplican con dotfiles link.
 # Cada grupo conmuta una unica referencia active al final de la instalacion.
 DOTFILES_ARTIFACT_ROOT="$HOME/.local/opt/dotfiles-artifacts"
-DOTFILES_ARTIFACT_MODULES=(nvim nvim kitty kitty kitty kitty serie serie treesitter-cli treesitter-cli fonts fonts fastfetch fastfetch vscode vscode vscode zen zen zen oss-cad)
-DOTFILES_ARTIFACT_NAMES=(artifact-nvim-bin artifact-nvim-active artifact-kitty-bin artifact-kitten-bin artifact-kitty-desktop artifact-kitty-active artifact-serie-bin artifact-serie-active artifact-treesitter-cli-bin artifact-treesitter-cli-active artifact-fonts-dir artifact-fonts-active artifact-fastfetch-bin artifact-fastfetch-active artifact-vscode-bin artifact-vscode-desktop artifact-vscode-active artifact-zen-bin artifact-zen-desktop artifact-zen-active artifact-oss-cad-active)
+DOTFILES_ARTIFACT_MODULES=(nvim nvim kitty kitty kitty kitty serie serie treesitter-cli treesitter-cli fonts fonts fastfetch fastfetch vscode vscode vscode zen zen zen oss-cad pdk-gf180 pdk-sky130)
+DOTFILES_ARTIFACT_NAMES=(artifact-nvim-bin artifact-nvim-active artifact-kitty-bin artifact-kitten-bin artifact-kitty-desktop artifact-kitty-active artifact-serie-bin artifact-serie-active artifact-treesitter-cli-bin artifact-treesitter-cli-active artifact-fonts-dir artifact-fonts-active artifact-fastfetch-bin artifact-fastfetch-active artifact-vscode-bin artifact-vscode-desktop artifact-vscode-active artifact-zen-bin artifact-zen-desktop artifact-zen-active artifact-oss-cad-active artifact-pdk-gf180-active artifact-pdk-sky130-active)
 DOTFILES_ARTIFACT_DESTINATIONS=(
     "$HOME/.local/bin/nvim" "$DOTFILES_ARTIFACT_ROOT/nvim/active"
     "$HOME/.local/bin/kitty" "$HOME/.local/bin/kitten" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/kitty.desktop" "$DOTFILES_ARTIFACT_ROOT/kitty/active"
@@ -44,5 +44,6 @@ DOTFILES_ARTIFACT_DESTINATIONS=(
     "$HOME/.local/bin/code" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/guts-vscode.desktop" "$DOTFILES_ARTIFACT_ROOT/vscode/active"
     "$HOME/.local/bin/zen" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/guts-zen.desktop" "$DOTFILES_ARTIFACT_ROOT/zen/active"
     "$DOTFILES_ARTIFACT_ROOT/oss-cad/active"
+    "$DOTFILES_ARTIFACT_ROOT/pdk-gf180/active" "$DOTFILES_ARTIFACT_ROOT/pdk-sky130/active"
 )
-DOTFILES_ARTIFACT_SUFFIXES=(bin/nvim '' bin/kitty bin/kitten guts-kitty.desktop '' serie '' tree-sitter '' . '' usr/bin/fastfetch '' bin/code guts-vscode.desktop '' zen guts-zen.desktop '' '')
+DOTFILES_ARTIFACT_SUFFIXES=(bin/nvim '' bin/kitty bin/kitten guts-kitty.desktop '' serie '' tree-sitter '' . '' usr/bin/fastfetch '' bin/code guts-vscode.desktop '' zen guts-zen.desktop '' '' '' '')

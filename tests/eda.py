@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Contrato de aislamiento EDA sin red, sudo ni artefactos de terceros."""
+import io
 import os
+import shutil
+import tarfile
 from pathlib import Path
 import subprocess
 import tempfile
@@ -44,6 +47,48 @@ class EdaTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
                          [f"{payload}/bin:/usr/bin:/bin", "unset", "unset", "unset", "arg with spaces"])
+
+    @unittest.skipUnless(shutil.which("zstd"), "zstd no disponible")
+    def test_pdk_union_and_duplicate_rejection(self):
+        root = Path(self.temp.name)
+        def asset(name, files):
+            tar = root / (name + ".tar")
+            with tarfile.open(tar, "w") as stream:
+                for path, data in files:
+                    info = tarfile.TarInfo(path)
+                    info.size = len(data)
+                    stream.addfile(info, io.BytesIO(data))
+            archive = tar.with_suffix(".tar.zst")
+            subprocess.run(["zstd", "-q", str(tar), "-o", str(archive)], check=True)
+            return archive
+        first = asset("common", [("sky130A/tech", b"A"), ("sky130B/tech", b"B")])
+        second = asset("cells", [("sky130A/cell", b"C"), ("sky130B/cell", b"D")])
+        duplicate = asset("repeat", [("sky130A/tech", b"X")])
+        def extract(dst, *files):
+            dst.mkdir()
+            return subprocess.run(["python3", str(ROOT / "lib/archive.py"), "extract-pdk",
+                                   str(dst), "pdk-sky130", "100", "1048576", *map(str, files)],
+                                  capture_output=True, text=True)
+        good = root / "good"
+        result = extract(good, first, second)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((good / "sky130A/cell").read_bytes(), b"C")
+        result = extract(root / "bad", first, duplicate)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("duplicado", result.stderr)
+
+    def test_pdk_lock_rejects_modified_catalog(self):
+        repo = Path(self.temp.name) / "repo"
+        for name in ("lib", "setup"):
+            shutil.copytree(ROOT / name, repo / name)
+        lock = repo / "setup/pdk-assets.conf"
+        code = 'source "$1/lib/common.sh"; source "$1/lib/artifacts.sh"; dotfiles_artifact_catalog pdk-gf180 x86_64'
+        def catalog():
+            return subprocess.run(["bash", "-c", code, "bash", str(repo)], env=self.env,
+                                  capture_output=True, text=True)
+        self.assertEqual(catalog().returncode, 0)
+        lock.write_text(lock.read_text().replace("170754352", "170754353"))
+        self.assertNotEqual(catalog().returncode, 0)
 
 
 if __name__ == "__main__":

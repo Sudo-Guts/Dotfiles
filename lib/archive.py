@@ -2,6 +2,8 @@
 """Extractor acotado para artefactos fijados. No ejecuta contenido del archivo."""
 import shutil
 import stat
+import subprocess
+import tempfile
 import struct
 import sys
 import tarfile
@@ -133,6 +135,65 @@ def extract(archive, destination, fmt, root, max_entries=MAX_ENTRIES, max_bytes=
                 path.symlink_to(link)
 
 
+def extract_pdk(destination, module, max_entries, max_bytes, *archives):
+    """Union privada de activos Ciel verificados, regulares y sin solapamiento."""
+    max_entries, max_bytes = int(max_entries), int(max_bytes)
+    roots = {
+        "pdk-gf180": {"gf180mcuA", "gf180mcuB", "gf180mcuC", "gf180mcuD"},
+        "pdk-sky130": {"sky130A", "sky130B"},
+    }[module]
+    if not (0 < max_entries <= HARD_MAX_ENTRIES and 0 < max_bytes <= HARD_MAX_BYTES):
+        raise ValueError("Limites PDK invalidos")
+    dst = Path(destination)
+    if not dst.is_dir() or dst.is_symlink() or any(dst.iterdir()) or not 1 <= len(archives) <= 8:
+        raise ValueError("Destino PDK incompatible")
+    count = total = 0
+    for archive in archives:
+        with tempfile.TemporaryDirectory(prefix=".pdk-", dir=dst.parent) as temporary:
+            work = Path(temporary)
+            raw = work / "part.tar"
+            # Acotar tambien la representacion tar (cabeceras y padding).
+            limit = max_bytes + max_entries * 4096 + 1024**2
+            with raw.open("xb") as output:
+                proc = subprocess.Popen(["zstd", "-dc", "--", archive], stdout=subprocess.PIPE)
+                try:
+                    length = 0
+                    while block := proc.stdout.read(1024 * 1024):
+                        length += len(block)
+                        if length > limit:
+                            raise ValueError("Flujo zstd excede el limite PDK")
+                        output.write(block)
+                    if proc.wait() != 0:
+                        raise ValueError("Flujo zstd invalido")
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                    proc.stdout.close()
+                    proc.wait()
+            part = work / "part"
+            part.mkdir()
+            extract(raw, part, "tar", "-", max_entries, max_bytes)
+            for path in sorted(part.rglob("*")):
+                relative = path.relative_to(part)
+                if relative.parts[0] not in roots or path.is_symlink():
+                    raise ValueError("Objeto PDK fuera de variantes aprobadas")
+                target = dst / relative
+                if path.is_dir():
+                    if target.exists() and not target.is_dir():
+                        raise ValueError("Conflicto de directorio PDK")
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                if not path.is_file() or target.exists() or target.is_symlink():
+                    raise ValueError("Archivo PDK duplicado o incompatible")
+                count += 1
+                total += path.stat().st_size
+                if count > max_entries or total > max_bytes:
+                    raise ValueError("Union PDK excede limites")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(target)
+    if {p.name for p in dst.iterdir()} != roots:
+        raise ValueError("Variantes PDK incompletas")
+
 def elf(path, arch):
     with open(path, "rb") as file:
         data = file.read(20)
@@ -167,6 +228,8 @@ if __name__ == "__main__":
         command, *args = sys.argv[1:]
         if command == "extract" and len(args) in (4, 6, 7) and args[2] in ("tar", "zip"):
             extract(*args)
+        elif command == "extract-pdk" and len(args) >= 5:
+            extract_pdk(*args)
         elif command == "elf" and len(args) == 2:
             elf(*args)
         elif command == "desktop" and len(args) in (3, 4):

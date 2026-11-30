@@ -262,7 +262,7 @@ done'''
         result = self.shell(code)
         self.success(result)
         rows = dict(line.split(":") for line in result.stdout.splitlines())
-        self.assertEqual(len(rows), 24)
+        self.assertEqual(len(rows), 26)
         self.assertEqual({name for name, state in rows.items() if state == "pending"}, {"hdl", "docker", "riscv"})
         self.assertEqual(rows["nvim-tools"], "none")
         self.assertEqual(self.snapshot(), before)
