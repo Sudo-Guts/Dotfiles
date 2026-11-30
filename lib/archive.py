@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Extractor acotado para artefactos fijados. No ejecuta contenido del archivo."""
-import posixpath
 import shutil
 import stat
 import struct
@@ -11,6 +10,8 @@ from pathlib import Path, PurePosixPath
 
 MAX_ENTRIES = 20000
 MAX_BYTES = 4 * 1024**3
+HARD_MAX_ENTRIES = 100000
+HARD_MAX_BYTES = 16 * 1024**3
 
 
 def parts(name):
@@ -22,17 +23,69 @@ def parts(name):
     return chunks
 
 
-def extract(archive, destination, fmt, root):
+def validate_links(items):
+    # Incluye los directorios implícitos; no consulta el filesystem anfitrión.
+    kinds = {chunk: item[1] for chunk, item in items.items()}
+    kinds[()] = "dir"
+    for chunk in items:
+        for n in range(1, len(chunk)):
+            parent = chunk[:n]
+            if kinds.setdefault(parent, "dir") != "dir":
+                raise ValueError("Padre no es un directorio")
+
+    for chunk, (_, kind, _, link) in items.items():
+        if kind != "link":
+            continue
+        # Resolver en orden POSIX, sin normalizar antes de seguir enlaces.
+        if not link or link.startswith("/") or "\\" in link or any(
+            ord(c) < 32 or ord(c) == 127 for c in link
+        ):
+            raise ValueError("Enlace incompatible")
+        pending = link.split("/")
+        current = list(chunk[:-1])
+        followed = 1
+        while pending:
+            component = pending.pop(0)
+            if kinds.get(tuple(current)) != "dir":
+                raise ValueError("Componente intermedio no es un directorio")
+            if component in ("", "."):
+                continue
+            if component == "..":
+                if not current:
+                    raise ValueError("Enlace fuera de la raiz")
+                current.pop()
+                continue
+            current.append(component)
+            target = tuple(current)
+            if target not in kinds:
+                raise ValueError("Enlace sin destino interno")
+            if kinds[target] == "link":
+                followed += 1
+                if followed > 40:
+                    raise ValueError("Cadena de enlaces demasiado larga o ciclica")
+                current.pop()
+                target_link = items[target][3]
+                if not target_link or target_link.startswith("/") or "\\" in target_link or any(
+                    ord(c) < 32 or ord(c) == 127 for c in target_link
+                ):
+                    raise ValueError("Enlace incompatible")
+                pending = target_link.split("/") + pending
+
+
+def extract(archive, destination, fmt, root, max_entries=MAX_ENTRIES, max_bytes=MAX_BYTES):
+    max_entries, max_bytes = int(max_entries), int(max_bytes)
+    if not 0 < max_entries <= HARD_MAX_ENTRIES or not 0 < max_bytes <= HARD_MAX_BYTES:
+        raise ValueError("Limites de extraccion invalidos")
     dst = Path(destination)
     if not dst.is_dir() or dst.is_symlink() or any(dst.iterdir()):
         raise ValueError("La extraccion requiere un directorio privado vacio")
     with (tarfile.open(archive, "r:*") if fmt == "tar" else zipfile.ZipFile(archive)) as source:
-        records = source.getmembers() if fmt == "tar" else source.infolist()
-        if len(records) > MAX_ENTRIES:
-            raise ValueError("Demasiados objetos en el archivo")
+        records = source if fmt == "tar" else source.infolist()
         items = {}
         total = 0
-        for record in records:
+        for count, record in enumerate(records, 1):
+            if count > max_entries:
+                raise ValueError("Demasiados objetos en el archivo")
             if fmt == "tar":
                 name, size, mode = record.name, record.size, record.mode
                 kind = "dir" if record.isdir() else "file" if record.isfile() else "link" if record.issym() else "special"
@@ -52,22 +105,11 @@ def extract(archive, destination, fmt, root):
             if not chunk or chunk in items or kind == "special" or mode & 0o6000 or size < 0:
                 raise ValueError("Objeto duplicado, especial o privilegiado en el archivo")
             total += size
-            if total > MAX_BYTES:
+            if total > max_bytes:
                 raise ValueError("Tamaño descomprimido excede el limite")
             items[chunk] = (record, kind, mode, link)
 
-        # No se extrae sobre enlaces ni se permiten enlaces hacia objetos ajenos.
-        for chunk, (_, kind, _, link) in items.items():
-            for n in range(1, len(chunk)):
-                if chunk[:n] in items and items[chunk[:n]][1] != "dir":
-                    raise ValueError("Padre no es un directorio")
-            if kind == "link":
-                if not link or link.startswith("/") or "\\" in link or any(ord(c) < 32 or ord(c) == 127 for c in link):
-                    raise ValueError("Enlace incompatible")
-                target = posixpath.normpath(posixpath.join(*chunk[:-1], link) if chunk[:-1] else link)
-                target_parts = parts(target)
-                if target_parts not in items or items[target_parts][1] not in ("file", "dir"):
-                    raise ValueError("Enlace sin destino interno regular")
+        validate_links(items)
         for chunk, (record, kind, mode, _) in items.items():
             path = dst.joinpath(*chunk)
             if kind == "dir":
@@ -111,7 +153,7 @@ def desktop(out, binary, icon):
 if __name__ == "__main__":
     try:
         command, *args = sys.argv[1:]
-        if command == "extract" and len(args) == 4 and args[2] in ("tar", "zip"):
+        if command == "extract" and len(args) in (4, 6) and args[2] in ("tar", "zip"):
             extract(*args)
         elif command == "elf" and len(args) == 2:
             elf(*args)

@@ -53,6 +53,34 @@ class ArchiveTests(unittest.TestCase):
         self.command("extract", archive, out, "zip", "-")
         self.assertEqual((out / "bin/file").read_bytes(), data)
 
+    def test_internal_link_chain(self):
+        archive = self.base / "chain.tar"
+        with tarfile.open(archive, "w") as t:
+            info = tarfile.TarInfo("lib/real/data")
+            info.size = 4
+            t.addfile(info, io.BytesIO(b"safe"))
+            for name, target in (("lib/current", "real"), ("bin/data", "../lib/current/data")):
+                info = tarfile.TarInfo(name)
+                info.type, info.linkname = tarfile.SYMTYPE, target
+                t.addfile(info)
+        self.command("extract", archive, self.out, "tar", "-")
+        self.assertEqual((self.out / "bin/data").read_bytes(), b"safe")
+        self.assertEqual((self.out / "bin/data").resolve(), self.out / "lib/real/data")
+
+    def test_per_artifact_limits(self):
+        archive = self.base / "limits.tar"
+        with tarfile.open(archive, "w") as t:
+            for name in ("one", "two", "three"):
+                info = tarfile.TarInfo(name)
+                info.size = 1
+                t.addfile(info, io.BytesIO(b"x"))
+        self.command("extract", archive, self.out, "tar", "-", 2, 3, ok=False)
+        self.command("extract", archive, self.out, "tar", "-", 3, 2, ok=False)
+        self.command("extract", archive, self.out, "tar", "-", 100001, 3, ok=False)
+        self.assertFalse(list(self.out.iterdir()))
+        self.command("extract", archive, self.out, "tar", "-", 3, 3)
+        self.assertEqual(len(list(self.out.iterdir())), 3)
+
     def test_invalid_archive_names_and_structure(self):
         for name in ("../invalid", "/invalid", "root/../invalid"):
             with self.subTest(name=name):

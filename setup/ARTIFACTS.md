@@ -17,8 +17,11 @@ El helper usa Python 3 (ya incluido en base), tar/zip de la biblioteca estandar,
 SHA-256 y los helpers de C3. Se verifica tamaño/hash antes de extraer; se
 rechazan nombres ascendentes/absolutos, entradas duplicadas, padres no
 directorio, objetos especiales, permisos privilegiados y enlaces no internos.
-Se extrae a un directorio privado vacio; limite 20,000 entradas y 4 GiB de
-contenido regular. Solo luego se comprueba ELF, arquitectura, versiones y
+Se extrae a un directorio privado vacio; limite predeterminado de 20,000 entradas y 4 GiB de
+contenido regular. El catálogo permite fijar límites por artefacto (opcional,
+máximo absoluto 100,000 entradas y 16 GiB). Los enlaces se resuelven componente
+por componente dentro del árbol virtual, incluyendo directorios implícitos,
+cadenas, ciclos, y límites de raíz; se valida antes de escribir. Solo luego se comprueba ELF, arquitectura, versiones y
 las restricciones ABI conocidas. Kitty tambien verifica kitten y el icono;
 en x86_64 se comprueba la disponibilidad de GLIBCXX_3.4.29 mediante la cache
 del cargador. ARM64 tiene hashes fijados pero no certificacion funcional/ABI.

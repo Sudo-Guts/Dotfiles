@@ -15,20 +15,24 @@ dotfiles_artifact_contract() {
 }
 
 dotfiles_artifact_catalog() {
-    local module="$1" arch="$2" name version cpu url sha format root glibc size extra count=0
+    local module="$1" arch="$2" name version cpu url sha format root glibc size entries bytes extra count=0
     dotfiles_artifact_contract "$module" || return 1
     [[ "$arch" == arm64 ]] && arch=aarch64
     [[ "$arch" == x86_64 || "$arch" == aarch64 ]] || return 1
     ART_ARCH="$arch"
-    ART_URL=""; ART_SHA=""; ART_FORMAT=""; ART_STRIP=""; ART_GLIBC=""; ART_SIZE=""
+    ART_URL=""; ART_SHA=""; ART_FORMAT=""; ART_STRIP=""; ART_GLIBC=""; ART_SIZE=""; ART_MAX_ENTRIES=""; ART_MAX_BYTES=""
     [[ -r "$DOTFILES_ROOT/setup/artifacts.conf" ]] || return 1
-    while IFS='|' read -r name version cpu url sha format root glibc size extra; do
+    while IFS='|' read -r name version cpu url sha format root glibc size entries bytes extra; do
         [[ -n "$name" && "$name" != \#* ]] || continue
         [[ "$name" == "$module" && "$version" == "$ART_VERSION" && ( "$cpu" == "$arch" || "$cpu" == any ) ]] || continue
         [[ -z "$extra" && "$url" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ &&
            "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip ) &&
            "$root" =~ ^[[:alnum:]_.-]+$ && ( "$glibc" == - || "$glibc" =~ ^[0-9]+\.[0-9]+$ ) &&
            "$size" =~ ^[1-9][0-9]*$ ]] || return 1
+        entries="${entries:-20000}"; bytes="${bytes:-4294967296}"
+        [[ "$entries" =~ ^[1-9][0-9]{0,5}$ && "$bytes" =~ ^[1-9][0-9]{0,10}$ ]] &&
+            (( entries <= 100000 && bytes <= 17179869184 )) || return 1
+        ART_MAX_ENTRIES="$entries"; ART_MAX_BYTES="$bytes"
         ART_ARCH="$cpu"; ART_URL="$url"; ART_SHA="$sha"; ART_FORMAT="$format"; ART_STRIP="$root"; ART_GLIBC="$glibc"; ART_SIZE="$size"
         count=$((count + 1))
     done < "$DOTFILES_ROOT/setup/artifacts.conf"
@@ -277,7 +281,7 @@ dotfiles_artifact_install() (
         [[ "$(stat -c %s -- "$archive")" == "$ART_SIZE" ]] &&
             printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
             die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
-        python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" ||
+        python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" ||
             die "Archivo de $module incompatible; referencia anterior intacta."
         dotfiles_artifact_payload_check "$module" "$payload" "$ART_VERSION" "$ART_ARCH"
         if [[ "$module" == kitty ]]; then
