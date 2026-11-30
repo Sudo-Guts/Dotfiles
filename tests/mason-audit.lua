@@ -32,6 +32,8 @@ vim.system = function(args, opts)
   return { wait = function() return { code = 0, stdout = "fixture 2.0.0" } end }
 end
 local ok, err = pcall(function()
+  local tools = dofile(root .. "/config/nvim/lua/config/nvim/tools.lua")
+  assert(tools.registry_cache_present() and not tools.registry_locked())
   local audit = dofile(root .. "/setup/mason-audit.lua")
   local rows = audit.collect(false)
   assert(probes == 0)
@@ -45,6 +47,12 @@ local ok, err = pcall(function()
   local target = temporary .. "/inventory.tsv"
   audit.write(target)
   assert(vim.deep_equal(vim.fn.readfile(target), observed))
+  write(registry .. "info.json", vim.json.encode({ version = "2026-11-29-worst-zephyr" }))
+  assert(not tools.registry_locked(), "Se aceptaron bytes incorrectos con la etiqueta correcta")
+  vim.fn.delete(registry .. "info.json")
+  assert(tools.registry_cache_present() and not tools.registry_locked(), "Se acepto un registro incompleto")
+  vim.fn.delete(registry .. "registry.json")
+  assert(not tools.registry_cache_present() and not tools.registry_locked())
   print("Mason C5: recibos, registro local, desviaciones y consulta sin descargas verificados.")
 end)
 vim.system = old_system

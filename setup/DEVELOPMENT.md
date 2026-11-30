@@ -53,6 +53,11 @@ gráfico en Noble. No se cambian las versiones C4/C5.
   Verilog/SV conserva formato explícito. No se modifica RTL existente.
 - Mason: etiqueta de registro fijada, verificación SHA-256 antes de
   instalar paquetes; no hay lock de dependencias transitivas completo.
+  En Core Installation Release la primera preparación explícita obtiene el
+  registro fijado sin activar la actualización implícita. Si ya existe un
+  cache inválido, se conserva y se informa el error. Se deshabilita solo
+  la optimización vim.loader de Lazy: Neovim 0.12.5 podía superar NAME_MAX
+  al codificar rutas absolutas largas de los payloads C4.
 
 C3 protege los destinos nuevos de los archivos configurados; C4 protege
 sus binarios/lanzadores. No elimina datos anteriores ni configura GNOME.

@@ -72,6 +72,11 @@ anterior en Mason 2.3.1 y bloquea la preparación explícita de herramientas
 si el JSON local no coincide con SHA-256
 `805c49e30741e215913ee4b3d8c7c2a858f19b5131e4571155802e56449f2e89`.
 No se refresca automáticamente al abrir el editor o el panel Mason.
+Core Installation Release corrige el primer arranque: la preparación
+explícita usa `registry.update` solo si faltan ambos archivos del registro,
+ya que `registry.refresh` está deliberadamente desactivado. Reutiliza
+un registro local con etiqueta y SHA-256 correctos. Si existe un registro
+incompleto o distinto, falla sin sustituirlo.
 Los paquetes del sistema siguen a cargo de Dotfiles, no de Mason.
 Se conservan los targets históricos; resolver versiones antiguas todavía
 depende de los proveedores y de las recetas específicas (incluyendo

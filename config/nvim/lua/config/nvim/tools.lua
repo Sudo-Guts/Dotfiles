@@ -71,14 +71,36 @@ function M.status()
 end
 
 -- La etiqueta fija la identidad del registro; el hash comprueba sus bytes.
-function M.registry_locked()
+local function registry_path()
   local root = require("mason.settings").current.install_root_dir
-  local path = root .. "/registries/github/mason-org/mason-registry/registry.json"
-  local file = io.open(path, "rb")
+  return root .. "/registries/github/mason-org/mason-registry/"
+end
+
+function M.registry_cache_present()
+  local path = registry_path()
+  return vim.uv.fs_lstat(path .. "registry.json") ~= nil
+    or vim.uv.fs_lstat(path .. "info.json") ~= nil
+end
+
+function M.registry_locked()
+  local path = registry_path()
+  local data_stat = vim.uv.fs_lstat(path .. "registry.json")
+  local info_stat = vim.uv.fs_lstat(path .. "info.json")
+  if not data_stat or data_stat.type ~= "file" or not info_stat or info_stat.type ~= "file" then
+    return false
+  end
+  local file = io.open(path .. "registry.json", "rb")
   if not file then return false end
   local data = file:read(16 * 1024 * 1024 + 1)
   file:close()
-  return data ~= nil and #data <= 16 * 1024 * 1024
+  local info_file = io.open(path .. "info.json", "rb")
+  if not info_file then return false end
+  local info_data = info_file:read(1024 * 1024 + 1)
+  info_file:close()
+  if not info_data or #info_data > 1024 * 1024 then return false end
+  local ok, info = pcall(vim.json.decode, info_data)
+  return ok and type(info) == "table" and info.version == "2026-11-29-worst-zephyr"
+    and data ~= nil and #data <= 16 * 1024 * 1024
     and vim.fn.sha256(data) == "805c49e30741e215913ee4b3d8c7c2a858f19b5131e4571155802e56449f2e89"
 end
 
@@ -104,7 +126,7 @@ function M.install(wait)
       vim.notify(message, #failed == 0 and vim.log.levels.INFO or vim.log.levels.ERROR)
     end
   end
-  registry.refresh(function(ok)
+  local function install_from_registry(ok)
     if not ok then
       failed[#failed + 1] = "registro Mason"
       finish()
@@ -146,7 +168,15 @@ function M.install(wait)
         end
       end
     end
-  end)
+  end
+  -- registry_cache.refresh=false impide refresh incluso si no existe cache.
+  -- Solo esta operación explícita puede obtener el registro fijado.
+  -- Si ya existe un cache incompleto o alterado, no borrarlo ni sustituirlo.
+  if M.registry_locked() or M.registry_cache_present() then
+    install_from_registry(true)
+  else
+    registry.update(install_from_registry)
+  end
   if wait then
     if not vim.wait(600000, function()
       return finished

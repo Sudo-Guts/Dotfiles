@@ -88,6 +88,20 @@ class NeovimFallbackTests(unittest.TestCase):
         self.lua('assert(package.loaded.lazy == nil)', DOTFILES_NVIM_INSTALL="1", DOTFILES_NVIM_READONLY="1")
         self.assertFalse((self.base / "git.log").exists())
 
+    def test_lazy_setup_does_not_enable_path_encoded_cache(self):
+        self.lua("""
+            local path = vim.fn.stdpath("data") .. "/lazy/lazy.nvim/lua/lazy"
+            vim.fn.mkdir(path, "p")
+            vim.fn.writefile({
+                "return { setup = function(opts)",
+                "assert(opts.performance.cache.enabled == false)",
+                "vim.g.fixture_lazy_setup = true end }",
+            }, path .. "/init.lua")
+            dofile(vim.env.DOTFILES_TEST_ROOT .. "/config/nvim/lua/config/nvim/lazy.lua")
+            assert(vim.g.fixture_lazy_setup)
+        """)
+        self.assertFalse((self.base / "git.log").exists())
+
     def test_missing_and_broken_parsers_preserve_the_buffer(self):
         self.lua('''
             package.loaded["nvim-treesitter"] = { setup = function() end }

@@ -53,5 +53,11 @@ require("lazy").setup({
     rocks = { enabled = false },
     change_detection = { notify = false },
     ui = { border = "rounded" },
-    performance = { rtp = { disabled_plugins = { "netrwPlugin", "tutor" } } },
+    -- vim.loader 0.12.5 codifica la ruta absoluta en el nombre del cache.
+    -- Los payloads C4 y HOME/XDG largos pueden superar NAME_MAX.
+    -- Desactivar solo esta optimizacion, no Lazy ni las revisiones fijadas.
+    performance = {
+        cache = { enabled = false },
+        rtp = { disabled_plugins = { "netrwPlugin", "tutor" } },
+    },
 })
