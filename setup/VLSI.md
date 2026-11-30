@@ -476,3 +476,26 @@ simuladas del contrato; no son signoff. La receta detallada
 de VM, dependencias, revisiones, build, runtime hash-pinned, pruebas
 físicas y verificación de evidencias. No ejecuta instalaciones
 administrativas en el anfitrión ni habilita un bypass del preflight.
+
+## V5–V7.2 — cambio de arquitectura: flujo directo
+
+Open PDKs pasa a ser la única referencia tecnológica de la arquitectura
+objetivo. GF180MCU C primero, SKY130A HD después. ORFS se conserva
+temporalmente en el manifiesto hasta validar el reemplazo; no se
+cambian los objetivos productivos de ASIC ni se levantan los gates.
+El laboratorio independiente tests/vlsi/direct consume los config.tcl
+de tecnología/SCL, tracks, RCX, maestros, mapas y decks de los assets
+C4 ya fijados; reutiliza stream_out.py de LibreLane por hash, sin
+instalar ni ejecutar ese framework.
+
+La auditoría real de ambos PDK confirmó la cobertura de todos los
+nombres Liberty en LEF/GDS/CDL/Verilog; GF180 endcap presenta VNW/VPW
+sólo en CDL, pendiente de extracción y LVS. No se mezclan datos ORFS.
+VaultLink publica mD5 (no SHA-256) para su DEB Noble. LibreLane
+3.0.17 es el candidato precompilado independiente: SHA-256 de asset
+publicado, manifiesto de herramientas efectivamente verificado.
+El entorno impidió el aislamiento de ejecución, no se descargó el
+AppImage ni se relajaron controles. Los candidatos Tcl físicos y
+controles de reportes se prueban sólo en alcance documental/simulado,
+no con un binario OpenROAD real. Guía y evidencias en
+[DIRECT_VLSI_VALIDATION.md](DIRECT_VLSI_VALIDATION.md).

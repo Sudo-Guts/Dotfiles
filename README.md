@@ -5,7 +5,7 @@ objetivo del proyecto. [Digital VLSI](setup/VLSI.md) documenta los proveedores,
 pruebas reales y límites del flujo RTL-to-GDSII (GF180MCU y SKY130).
 Los módulos EDA/PDK son obligatorios; no existen flags `--with-asic` ni
 `--with-vlsi`. **Core no está completo: install/update quedan bloqueados
-hasta aprobar OpenROAD/OpenSTA y la correspondencia física ORFS/PDK.**
+hasta aprobar OpenROAD/OpenSTA y el flujo físico directo con Open PDKs.**
 Consulta `dotfiles plan` antes de intentar instalar o migrar tu entorno.
 
 Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
@@ -38,7 +38,7 @@ Verilog/SystemVerilog, VHDL, Python y C/C++; no requieren flags adicionales.
 | Utilidades | ripgrep, fd, fzf, tree, portapapeles X11/Wayland, Btop, Fastfetch e Iosevka Nerd Font |
 | C/C++ | GCC/G++, Make, CMake, Ninja, Bear, clangd, clang-format, GDB y CodeLLDB |
 | HDL | Icarus Verilog/vvp, GHDL, GTKWave, Verible, VHDL LS, VSG y Verilator |
-| Digital VLSI | OSS CAD Suite (Yosys, ABC, SBY, EQY, Z3, Slang, GHDL), GF180MCU, SKY130, ORFS y verificadores; OpenROAD/OpenSTA y signoff pendientes |
+| Digital VLSI | OSS CAD Suite (Yosys, ABC, SBY, EQY, Z3, Slang, GHDL), GF180MCU, SKY130 y verificadores; OpenROAD/OpenSTA y signoff pendientes (ORFS conservado hasta validar su reemplazo) |
 | Python | Python 3, soporte para entornos virtuales, Pyright, Ruff y debugpy; Node/npm para Pyright |
 | Editores | Neovim con Oil (explorador), VS Code, parsers de Tree-sitter y herramientas auxiliares para Lua y shell |
 | Navegador | Zen Browser |
@@ -64,7 +64,8 @@ para lint, simulación, FPV, síntesis, LEC genérica y mapeada, GLS funcional,
 check, visualización y archivo de resultados. Invoca
 `dotfiles eda` sin alterar PATH ni bibliotecas globales. Los objetivos físicos
 fallan explícitamente hasta validar el proveedor y los decks. No sustituye
-configuraciones de proyectos existentes.
+configuraciones de proyectos existentes. El [laboratorio físico directo](setup/DIRECT_VLSI_VALIDATION.md)
+usa exclusivamente datos de Open PDKs y no habilita estos objetivos.
 
 ## Instalación
 
