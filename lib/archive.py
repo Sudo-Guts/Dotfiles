@@ -72,10 +72,12 @@ def validate_links(items):
                 pending = target_link.split("/") + pending
 
 
-def extract(archive, destination, fmt, root, max_entries=MAX_ENTRIES, max_bytes=MAX_BYTES):
+def extract(archive, destination, fmt, root, max_entries=MAX_ENTRIES, max_bytes=MAX_BYTES, policy="-"):
     max_entries, max_bytes = int(max_entries), int(max_bytes)
     if not 0 < max_entries <= HARD_MAX_ENTRIES or not 0 < max_bytes <= HARD_MAX_BYTES:
         raise ValueError("Limites de extraccion invalidos")
+    if policy not in ("-", "vscode"):
+        raise ValueError("Politica de extraccion desconocida")
     dst = Path(destination)
     if not dst.is_dir() or dst.is_symlink() or any(dst.iterdir()):
         raise ValueError("La extraccion requiere un directorio privado vacio")
@@ -102,6 +104,11 @@ def extract(archive, destination, fmt, root, max_entries=MAX_ENTRIES, max_bytes=
                 chunk = chunk[1:]
             if not chunk and kind == "dir":
                 continue
+            # Microsoft distribuye chrome-sandbox como setuid. La copia
+            # gestionada es de usuario y nunca conserva ese bit ni setgid.
+            if (policy == "vscode" and fmt == "tar" and root in ("VSCode-linux-x64", "VSCode-linux-arm64")
+                    and chunk == ("chrome-sandbox",) and kind == "file" and mode & 0o6000 == 0o4000):
+                mode &= ~0o4000
             if not chunk or chunk in items or kind == "special" or mode & 0o6000 or size < 0:
                 raise ValueError("Objeto duplicado, especial o privilegiado en el archivo")
             total += size
@@ -134,7 +141,12 @@ def elf(path, arch):
         raise ValueError("Ejecutable ELF de arquitectura incompatible")
 
 
-def desktop(out, binary, icon):
+def desktop(out, binary, icon, app="kitty"):
+    name, comment, category = {
+        "kitty": ("Kitty", "Terminal GUTS", "System;TerminalEmulator;"),
+        "vscode": ("Visual Studio Code", "Editor", "Development;IDE;"),
+        "zen": ("Zen Browser", "Navegador", "Network;WebBrowser;"),
+    }[app]
     # Desktop Entry: una capa de escape para Exec y otra para la cadena.
     def value(text):
         return text.replace("\\", "\\\\")
@@ -143,9 +155,9 @@ def desktop(out, binary, icon):
     if not all(p.startswith("/") and not any(ord(c) < 32 or ord(c) == 127 for c in p) for p in (binary, icon)):
         raise ValueError("Ruta de lanzador incompatible")
     Path(out).write_text(
-        "[Desktop Entry]\nName=Kitty\nComment=Terminal GUTS\n"
+        f"[Desktop Entry]\nName={name}\nComment={comment}\n"
         f"Exec={value(quote(binary))}\nIcon={value(icon)}\n"
-        "Type=Application\nCategories=System;TerminalEmulator;\nTerminal=false\n",
+        f"Type=Application\nCategories={category}\nTerminal=false\n",
         encoding="utf-8",
     )
 
@@ -153,11 +165,11 @@ def desktop(out, binary, icon):
 if __name__ == "__main__":
     try:
         command, *args = sys.argv[1:]
-        if command == "extract" and len(args) in (4, 6) and args[2] in ("tar", "zip"):
+        if command == "extract" and len(args) in (4, 6, 7) and args[2] in ("tar", "zip"):
             extract(*args)
         elif command == "elf" and len(args) == 2:
             elf(*args)
-        elif command == "desktop" and len(args) == 3:
+        elif command == "desktop" and len(args) in (3, 4):
             desktop(*args)
         else:
             raise ValueError("Uso invalido de archive.py")

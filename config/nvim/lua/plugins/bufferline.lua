@@ -17,7 +17,6 @@ return {
       modified_icon = "",
       buffer_close_icon = "󰛉",
       indicator = { style = "icon", icon = "▎" },
-      offsets = { { filetype = "neo-tree", text = "GUTS", text_align = "center", separator = true } },
       diagnostics_indicator = function(count)
         return "  " .. count
       end,

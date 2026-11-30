@@ -16,15 +16,16 @@ vim.api.nvim_create_autocmd("BufReadPost", {
 })
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
-  pattern = { "lua", "json", "yaml" },
+  pattern = "python",
   callback = function()
-    vim.bo.shiftwidth = 2
-    vim.bo.softtabstop = 2
+    vim.bo.tabstop = 4
+    vim.bo.shiftwidth = 4
+    vim.bo.softtabstop = 4
   end,
 })
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
-  pattern = "make",
+  pattern = { "make", "go" },
   callback = function()
     vim.bo.expandtab = false
   end,

@@ -61,6 +61,20 @@ class NeovimFallbackTests(unittest.TestCase):
         self.assertFalse((self.base / "git.log").exists())
         self.assertFalse((self.base / "data/nvim/lazy/lazy.nvim").exists())
 
+    def test_default_two_spaces_and_language_exceptions(self):
+        self.lua("""
+            assert(vim.o.shiftwidth == 2 and vim.o.tabstop == 2)
+            vim.bo.filetype = "python"
+            assert(vim.bo.shiftwidth == 4 and vim.bo.tabstop == 4)
+            vim.bo.filetype = "make"
+            assert(not vim.bo.expandtab)
+        """)
+        (self.base / ".editorconfig").write_text("root = true\n[*]\nindent_style = space\nindent_size = 3\n")
+        self.lua("""
+            vim.cmd.edit(vim.fn.fnameescape(vim.env.DOTFILES_TEST_FILE))
+            assert(vim.bo.shiftwidth == 3 and vim.bo.tabstop == 3, "No se respetó EditorConfig")
+        """)
+
     def test_failed_bootstrap_is_visible_and_cleans_staging(self):
         self.lua('''
             assert(require("config.nvim.health").issues["config:lazy"].required)
@@ -142,7 +156,7 @@ class NeovimFallbackTests(unittest.TestCase):
         source = f"int calcular({parameters}) {{\nreturn ejecutar({arguments});\n}}\n"
         result = subprocess.run([binary, f"--style=file:{ROOT / 'config/nvim/.clang-format'}"], input=source, text=True, capture_output=True, check=True)
         self.assertIn(f"int calcular({parameters}) {{", result.stdout)
-        self.assertIn(f"    return ejecutar({arguments});", result.stdout)
+        self.assertIn(f"  return ejecutar({arguments});", result.stdout)
         self.assertNotIn("\n{", result.stdout)
 
 

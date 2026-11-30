@@ -60,3 +60,8 @@ TREE_SITTER_MIN_VERSION="0.26.1"
 # ============================================================
 
 NERD_FONT_VERSION="${NERD_FONT_VERSION:-v3.4.0}"
+
+# D2: artefactos del entorno de desarrollo, versiones iniciales.
+VSCODE_VERSION="1.148.0"
+ZEN_VERSION="1.24.3-b" # etiqueta upstream 1.24.3b
+FASTFETCH_VERSION="2.72.0"

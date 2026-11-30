@@ -8,18 +8,18 @@ instaladores EDA/PDK definitivos; no existen flags `--with-asic` ni `--with-vlsi
 
 Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
 plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de
-validar GHDL para instalar Core. Incluye Zsh, Kitty y Neovim.
+validar GHDL para instalar Core. Incluye Zsh, Kitty, Tmux, Neovim y VS Code.
 
 ## Qué incluye
 
-- Configuración de Zsh y Kitty.
+- Configuración de Zsh, Kitty y Tmux; Btop, Fastfetch y Zen Browser.
 - Serie para explorar el grafo de ramas y commits desde la terminal con `glpick`.
 - Neovim con herramientas para C/C++, Python, Verilog/SystemVerilog y VHDL.
 - Desde Neovim puedes compilar y ejecutar proyectos C/C++, depurar C/C++ y Python, y simular proyectos HDL.
 - Kitty como terminal obligatoria; la personalizacion de GNOME queda separada de Core.
 - Opciones de instalación para AVR/ATmega, RISC-V, Docker, Apache y OpenSSH.
 
-En C/C++, el estilo predeterminado usa cuatro espacios, llaves en la misma
+En C/C++, el estilo predeterminado usa dos espacios, llaves en la misma
 línea y conserva firmas y llamadas sin dividirlas por longitud. Alinea los
 `break;` directos de cada caso con `case` o `default`. Se aplica al guardar o con
 `Espacio cf`; un `.clang-format` o `_clang-format` del proyecto tiene prioridad.
@@ -32,12 +32,13 @@ Verilog/SystemVerilog, VHDL, Python y C/C++; no requieren flags adicionales.
 
 | Parte del núcleo | Herramientas incluidas |
 |---|---|
-| Terminal y Git | Zsh, Oh My Zsh y sus plugins, Kitty, Git, GitHub CLI y Serie |
-| Utilidades | ripgrep, fd, fzf, tree, portapapeles X11/Wayland e Iosevka Nerd Font |
+| Terminal y Git | Zsh, Oh My Zsh y sus plugins, Kitty, Git, GitHub CLI, Serie y Tmux |
+| Utilidades | ripgrep, fd, fzf, tree, portapapeles X11/Wayland, Btop, Fastfetch e Iosevka Nerd Font |
 | C/C++ | GCC/G++, Make, CMake, Ninja, Bear, clangd, clang-format, GDB y CodeLLDB |
 | HDL | Icarus Verilog/vvp, GHDL, GTKWave, Verible, VHDL LS y VSG para formato |
 | Python | Python 3, soporte para entornos virtuales, Pyright, Ruff y debugpy; Node/npm para Pyright |
-| Neovim | Plugins fijados, parsers de Tree-sitter y herramientas auxiliares para Lua y shell |
+| Editores | Neovim con Oil (explorador), VS Code, parsers de Tree-sitter y herramientas auxiliares para Lua y shell |
+| Navegador | Zen Browser |
 
 AVR, RISC-V, Docker, Apache y OpenSSH son opcionales y se añaden mediante
 `--with-avr`, `--with-riscv`, `--with-docker`, `--with-apache` y `--with-ssh`.
@@ -74,8 +75,8 @@ sin reemplazar un clon existente. Ejecuta primero la planificacion como usuario
 normal.
 
 ```bash
-git clone --branch dev https://github.com/Sudo-Guts/Dotfiles.git "$HOME/Projects/Dotfiles"
-cd "$HOME/Projects/Dotfiles"
+git clone --branch dev https://github.com/Sudo-Guts/Dotfiles.git "$HOME/.dotfiles"
+cd "$HOME/.dotfiles"
 bash bin/dotfiles plan
 ```
 
@@ -223,8 +224,41 @@ registrado como aplicado al terminar. Si falla, corrige el error y repite `insta
 `update` mantiene la protección frente a revisiones antiguas; la migración nunca
 se hace automáticamente. El repositorio debe estar sin cambios locales.
 
-Si `~/.dotfiles` ya existe, consérvalo y clona este repositorio en otra carpeta;
-ejecuta el comando anterior dentro del nuevo clon.
+### Migración futura desde v1.0.0 en ~/.dotfiles
+
+La ubicación recomendada es `~/.dotfiles`, no una ruta obligatoria en los
+scripts. No clones encima, borres ni renombres una instalación activa.
+Antes de actualizar, respalda datos y configuraciones personales fuera del
+repositorio, inspecciona `git status --short --branch`, `git remote -v` y
+el commit instalado; exige árbol limpio y origen correcto.
+
+Se comprobó que el tag publicado `v1.0.0` apunta al commit
+`5549df1c51ae9f38a702b5b82e97d9e4306ab939`, ancestro de dev.
+Las cinco versiones C4 objetivo coinciden con esa revisión. En una
+migración futura, después de revisar los cambios, avanza el clon limpio
+por Git a la revisión aprobada de dev, sin reescribir el tag ni main.
+Si ya estás en dev, haz fetch de origin/dev y fast-forward únicamente;
+si estás en el tag o main, selecciona localmente dev de forma explícita
+con el árbol limpio (no ejecutes el updater antiguo contra main).
+Desde la revisión nueva ejecuta `bash bin/dotfiles plan`; si no detecta
+bloqueos y autorizas aplicar, `bash bin/dotfiles install`. No se espera
+necesitar `--migrate-state` para un estado válido de ese tag.
+Los enlaces antiguos compatibles se conservan sin reclamar propiedad,
+y los artefactos compatibles por versión tampoco se convierten en
+recibos C4 inventados. Revisa repositorios Zsh y colisiones de destinos.
+
+Si hay divergencia real, otros cambios locales o el preflight indica
+conflicto, detente: conserva el directorio y sus respaldos. Prepara un
+clon hermano, revisa los destinos C3 y usa `--migrate-state` solo si
+se confirma y autoriza migrar el historial/estado.
+
+No traslades automáticamente ninguno de los árboles: los enlaces y
+registros anteriores pueden contener destinos absolutos; una futura
+reubicación exige revisión de esos enlaces y del índice. No se ha realizado
+esta migración sobre el equipo del usuario.
+
+[Bases y decisiones del entorno de desarrollo](setup/DEVELOPMENT.md).
+
 
 ### Estado compartido entre ramas
 
@@ -281,7 +315,7 @@ La depuración de HDL se realiza con simulación y ondas.
 
 VSG 3.35.0 se incorpora al módulo HDL mediante Mason en `dotfiles install` o
 `dotfiles update`. El perfil predeterminado de `config/nvim/.vsg.json` aplica
-sangría de cuatro espacios y conserva mayúsculas, nombres y saltos de línea.
+sangría de dos espacios y conserva mayúsculas, nombres y saltos de línea.
 Para personalizarlo, copia ese archivo como `.vsg.json` o `vsg.json` en tu
 proyecto y ajusta las reglas. Se elige el archivo más cercano al código y
 sustituye el perfil predeterminado. Esta integración utiliza configuraciones

@@ -91,7 +91,7 @@ class InstallationTests(unittest.TestCase):
     def test_core_and_persistent_options(self):
         repo = self.repository()
         _, modules = self.install(repo)
-        self.assertTrue({"cpp", "python", "hdl"}.issubset(modules))
+        self.assertTrue({"cpp", "python", "hdl", "tmux", "btop", "fastfetch", "vscode", "zen"}.issubset(modules))
         self.assertFalse({"avr", "riscv", "docker", "apache", "ssh", "gnome"}.intersection(modules))
         self.assertEqual(modules[-1], "nvim-tools")
         self.assertEqual(len(modules), len(set(modules)))
@@ -314,6 +314,9 @@ case "${0##*/}" in
     kitty) printf 'kitty %s\\n' "$KITTY_VERSION" ;;
     serie) printf 'serie %s\\n' "$SERIE_VERSION" ;;
     tree-sitter) printf 'tree-sitter %s\\n' "$TREE_SITTER_VERSION" ;;
+    code) printf '%s\\n' "$VSCODE_VERSION" ;;
+    zen) printf 'Zen %s\\n' "${ZEN_VERSION/-b/b}" ;;
+    fastfetch) printf 'fastfetch %s\\n' "$FASTFETCH_VERSION" ;;
 esac
 ''')
         self.env["TEST_VERSIONS"] = str(repo / "setup/versions.sh")

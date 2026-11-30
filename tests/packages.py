@@ -267,6 +267,18 @@ exit "$result_code"'''
                 self.success(self.call(interface, "git", DOTFILES_UPDATE="1"))
         self.assertEqual(self.apt(), [["update"], ["install", "-y", "--no-install-recommends", "git", "gh"]])
 
+    def test_graphical_runtime_library_names_follow_apt_distribution(self):
+        for distribution, release, suffix in (("ubuntu", "24.04", "t64"), ("debian", "13", "t64"), ("debian", "12", "")):
+            with self.subTest(distribution=distribution, release=release):
+                self.release.write_text(f"ID={distribution}\nVERSION_ID={release}\n")
+                before = self.snapshot()
+                for module in ("vscode", "zen"):
+                    result = self.shell('dotfiles_packages_resolve_module "$2"; printf "%s\\n" "${DOTFILES_RESOLVED_PACKAGES[@]}"', module)
+                    self.success(result)
+                    self.assertIn("libgtk-3-0" + suffix, result.stdout.splitlines())
+                    self.assertIn("libasound2" + suffix, result.stdout.splitlines())
+                self.assertEqual(before, self.snapshot())
+
     def test_package_requests_do_not_activate_optional_modules(self):
         code = 'dotfiles_packages_install_module avr\n[[ "${DOTFILES_WITH_AVR:-0}" == 0 ]]'
         self.success(self.shell(code))

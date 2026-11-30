@@ -51,10 +51,14 @@ local ok, err = pcall(function()
     assert(tools.enabled("hdl") and tools.enabled("python"))
     vim.env.DOTFILES_NVIM_MODULES = "nvim cpp"
     assert(#tools.status() == 4 and not tools.enabled("hdl"))
+    assert(not pcall(tools.install, true), "Se instaló sin verificar el registro")
+    assert(#calls == 0 and refreshes == 1)
+    -- Fixture de recetas: la comparación real de SHA se prueba aparte.
+    tools.registry_locked = function() return true end
     tools.install(true)
-    assert(#calls == 4 and refreshes == 1)
+    assert(#calls == 4 and refreshes == 2)
     tools.install(true)
-    assert(#calls == 4 and refreshes == 1, "Se reinstalaron herramientas completas")
+    assert(#calls == 4 and refreshes == 2, "Se reinstalaron herramientas completas")
     versions.codelldb = "v0.0.0"
     tools.install(true)
     assert(#calls == 4, "install sustituyó una herramienta disponible")

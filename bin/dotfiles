@@ -37,6 +37,7 @@ La instalación base incluye C/C++, Python, Verilog/SystemVerilog y VHDL.
 GNOME es independiente de Core; el perfil gráfico todavía no está implementado.
 La personalización gráfica se gestionará mediante una operación explícita.
 Serie se instala por defecto para explorar el grafo Git con glpick.
+Tmux, VS Code, Btop, Fastfetch y Zen son componentes obligatorios de Core.
 Los destinos sustituidos se conservan en <destino>.backup.XXXXXX/original.
 APT puede activar los servicios Apache y SSH al instalarlos.
 HELP

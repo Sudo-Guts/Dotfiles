@@ -117,8 +117,11 @@ class RecoveryTests(unittest.TestCase):
         command = self.home / ".local/bin/dotfiles"
         command.parent.mkdir(parents=True)
         command.symlink_to(outside)
+        settings = self.config / "Code/User/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{"editor.tabSize": 8}\n')
         self.cli("link")
-        self.assertEqual(len(self.records("link")), 5)
+        self.assertEqual(len(self.records("link")), 9)
         self.assertEqual(self.index.stat().st_mode & 0o777, 0o700)
         for row in self.records("link"):
             self.assertEqual(row["status"], "applied")
@@ -128,12 +131,13 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(Path(row["backup"]).parent.stat().st_mode & 0o777, 0o700)
         self.readonly("link")
         self.assertIn("respaldo", self.readonly("backups", self.record("zshrc")["id"]).lower())
-        for object_name in ("zshrc", "nvim", "kitty", "dotfiles", "ruff"):
+        for object_name in ("zshrc", "nvim", "kitty", "dotfiles", "ruff", "tmux", "btop-theme", "fastfetch", "vscode-settings"):
             row = self.record(object_name)
             self.readonly("restore", row["id"], "--dry-run")
             self.cli("restore", row["id"])
             self.assertEqual(self.record(object_name)["status"], "restored")
             self.assertTrue((Path(row["backup"]).parent / "replaced").is_symlink())
+        self.assertEqual(settings.read_text(), '{"editor.tabSize": 8}\n')
         self.assertEqual(zsh.read_text(), "configuracion anterior\n")
         self.assertEqual((directory / "init.lua").read_text(), "personal\n")
         self.assertTrue((directory / "external").is_symlink())

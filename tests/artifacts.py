@@ -81,6 +81,18 @@ class ArchiveTests(unittest.TestCase):
         self.command("extract", archive, self.out, "tar", "-", 3, 3)
         self.assertEqual(len(list(self.out.iterdir())), 3)
 
+    def test_vscode_sandbox_remains_unprivileged(self):
+        archive = self.base / "code.tar"
+        with tarfile.open(archive, "w") as t:
+            info = tarfile.TarInfo("VSCode-linux-x64/chrome-sandbox")
+            info.mode = 0o4755
+            info.size = 4
+            t.addfile(info, io.BytesIO(b"test"))
+        self.command("extract", archive, self.out, "tar", "VSCode-linux-x64", ok=False)
+        self.assertFalse(list(self.out.iterdir()))
+        self.command("extract", archive, self.out, "tar", "VSCode-linux-x64", 20000, 4294967296, "vscode")
+        self.assertEqual((self.out / "chrome-sandbox").stat().st_mode & 0o7777, 0o755)
+
     def test_invalid_archive_names_and_structure(self):
         for name in ("../invalid", "/invalid", "root/../invalid"):
             with self.subTest(name=name):

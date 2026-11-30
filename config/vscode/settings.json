@@ -1,0 +1,36 @@
+{
+  "editor.fontFamily": "'Iosevka Nerd Font', monospace",
+  "terminal.integrated.fontFamily": "Iosevka Nerd Font",
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": true,
+  "[python]": { "editor.tabSize": 4 },
+  "[makefile]": { "editor.insertSpaces": false },
+  "[go]": { "editor.insertSpaces": false },
+  "workbench.colorTheme": "Dark Modern",
+  "workbench.colorCustomizations": {
+    "editor.background": "#1e1e2e",
+    "editor.foreground": "#cdd6f4",
+    "sideBar.background": "#181825",
+    "sideBar.foreground": "#cdd6f4",
+    "activityBar.background": "#11111b",
+    "activityBar.foreground": "#cba6f7",
+    "statusBar.background": "#181825",
+    "statusBar.foreground": "#cdd6f4",
+    "editorCursor.foreground": "#f5e0dc",
+    "editor.selectionBackground": "#45475a",
+    "editorLineNumber.foreground": "#6c7086",
+    "editorLineNumber.activeForeground": "#cba6f7",
+    "terminal.background": "#1e1e2e",
+    "terminal.foreground": "#cdd6f4"
+  },
+  "editor.tokenColorCustomizations": {
+    "comments": "#6c7086",
+    "strings": "#a6e3a1",
+    "keywords": "#cba6f7",
+    "numbers": "#fab387",
+    "functions": "#89b4fa",
+    "types": "#f9e2af"
+  },
+  "update.mode": "none"
+}

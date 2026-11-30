@@ -80,6 +80,12 @@ return {
                     return vim.fs.dirname(vsg_config(ctx))
                 end,
             },
+            shfmt = {
+                prepend_args = function(_, ctx)
+                    if project_config(ctx, ".editorconfig") then return {} end
+                    return { "-i", "2" }
+                end,
+            },
             stylua = {
                 prepend_args = function(_, ctx)
                     if project_config(ctx, { ".stylua.toml", "stylua.toml" }) then
@@ -105,7 +111,7 @@ return {
             },
             verible = {
                 prepend_args = function(_, ctx)
-                    local args = { "--indentation_spaces=4", "--column_limit=111" }
+                    local args = { "--indentation_spaces=2", "--column_limit=111" }
                     local config = project_config(ctx, ".rules.verible_format")
                     if config then
                         -- El archivo del proyecto puede sustituir los valores predeterminados.

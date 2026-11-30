@@ -62,6 +62,8 @@ manifiesto y comparte la seleccion entre `plan`, el instalador y `doctor`.
 | Núcleo | `git`, `serie` | Git/GitHub CLI y grafo interactivo; Serie se instala desde su binario oficial con SHA-256 |
 | Núcleo | `zsh` | Zsh, fzf, Oh My Zsh y plugins obtenidos mediante Git |
 | Núcleo | `kitty`, `fonts` | Terminal e Iosevka Nerd Font; utilizan las dependencias de descarga de `base` |
+| Núcleo | `tmux`, `btop` | Paquetes nativos; configuración y tema Mocha |
+| Núcleo | `fastfetch`, `vscode`, `zen` | Artefactos fijados y activadores C4; Code y Zen requieren bibliotecas nativas |
 | Núcleo | `nvim` | Ejecutable local de Neovim con versión administrada |
 | Núcleo | `cpp` | Compiladores, construcción, índice con Bear, clangd, formato y GDB mediante APT |
 | Núcleo | `python` | Python/venv y Node/npm, requeridos para el entorno Python y Pyright |
@@ -200,7 +202,7 @@ abrir Neovim no lo descarga. Conform utiliza su adaptador VSG existente, sin
 añadir plugins ni cambiar el lockfile.
 
 El respaldo `config/nvim/.vsg.json` habilita únicamente las reglas de sangría,
-con cuatro espacios. Conserva la capitalización y la distribución de firmas
+con dos espacios. Conserva la capitalización y la distribución de firmas
 y llamadas, sin imponer cortes por longitud. Se aplica al guardar mientras
 el formato automático esté activo, o con `Espacio cf` de forma explícita.
 
@@ -265,7 +267,7 @@ CodeLLDB inició, pero el sistema rechazó el lanzamiento del programa con
 un host con ese permiso. No se validaron la alternativa GDB, hardware ni la
 interfaz gráfica de GTKWave; forman parte de las comprobaciones posteriores.
 
-C/C++ conserva formato al guardar. Lua usa cuatro espacios y evita cortes por
+C/C++ conserva formato al guardar. Lua usa dos espacios y evita cortes por
 longitud con el respaldo `.stylua.toml`; la configuración del proyecto tiene
 prioridad. Verilog/SV mantiene formato manual; VHDL tiene VSG configurado para
 formato al guardar y explícito. Los fallos opcionales no bloquean la edición;

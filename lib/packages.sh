@@ -83,6 +83,18 @@ dotfiles_packages_resolve_module() {
     DOTFILES_RESOLVED_COMMANDS="${DOTFILES_MODULE_COMMANDS[$name]}"
     if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == apt ]]; then
         read -r -a DOTFILES_RESOLVED_PACKAGES <<< "${DOTFILES_MODULE_PACKAGES[$name]}"
+        if [[ "$name" == vscode || "$name" == zen ]]; then
+            if [[ "$DOTFILES_PLATFORM_VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] &&
+               [[ "$DOTFILES_PLATFORM_ID" == ubuntu && "${DOTFILES_PLATFORM_VERSION%%.*}" -ge 24 ||
+                  "$DOTFILES_PLATFORM_ID" == debian && "${DOTFILES_PLATFORM_VERSION%%.*}" -ge 13 ]]; then
+                local i
+                for i in "${!DOTFILES_RESOLVED_PACKAGES[@]}"; do
+                    case "${DOTFILES_RESOLVED_PACKAGES[i]}" in
+                        libgtk-3-0|libasound2) DOTFILES_RESOLVED_PACKAGES[i]+="t64" ;;
+                    esac
+                done
+            fi
+        fi
         DOTFILES_RESOLVED_STATE=none
         if (( ${#DOTFILES_RESOLVED_PACKAGES[@]} > 0 )); then DOTFILES_RESOLVED_STATE=native; fi
     else

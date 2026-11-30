@@ -69,3 +69,22 @@ a los enlaces de configuracion: no instala estos artefactos.
 
 Se mantienen C1/C2, estado historico y bloqueo GHDL de Arch. Revision
 funcional integral en Noble y GUI real de Kitty quedan pendientes.
+
+## Ampliación D2
+
+Se incorporan VS Code, Zen y Fastfetch mediante el mismo catálogo y diario.
+Para Code se permite exclusivamente el CDN oficial Microsoft con commit
+exacto en la URL. El hash de la API de actualizaciones y el tamaño del
+archivo x86_64 se comprobaron. El tar oficial incluye un archivo regular
+chrome-sandbox con setuid; solo para el paquete Code verificado se descarta
+ese bit al extraer dicho auxiliar, nunca se conserva setuid/setgid ni se
+cambia propietario. La política normal sigue rechazando archivos
+privilegiados. No se usa --no-sandbox. La GUI exige un sandbox de usuario
+funcional; si el sistema no lo admite, el arreglo corresponde a Workstation.
+
+Los artefactos gestionados de VS Code y Zen tienen lanzadores GUTS no
+predeterminados y no cambian asociaciones del escritorio. Se desactiva la
+actualización interna de estos payloads para conservar su identidad; la
+actualización de seguridad depende de revisar el catálogo y ejecutar
+update. Los ejecutables externos compatibles no son reclamados. El perfil
+del navegador no se importa ni se gestiona. Ver DEVELOPMENT.md.

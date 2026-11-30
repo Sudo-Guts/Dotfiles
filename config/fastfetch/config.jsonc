@@ -1,0 +1,4 @@
+{
+  "display": { "color": { "keys": "magenta", "title": "light_blue" } },
+  "modules": ["title", "separator", "os", "kernel", "uptime", "shell", "terminal", "cpu", "gpu", "memory", "disk", "colors"]
+}

@@ -22,6 +22,6 @@ return {
       lualine_y = { "progress" },
       lualine_z = { "location" },
     },
-    extensions = { "neo-tree", "trouble", "nvim-dap-ui", "quickfix" },
+    extensions = { "trouble", "nvim-dap-ui", "quickfix" },
   },
 }

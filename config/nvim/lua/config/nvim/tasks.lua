@@ -378,7 +378,7 @@ local function open_output(buf, enter)
       return false
     end
     local options = vim.bo[vim.api.nvim_win_get_buf(win)]
-    return options.buftype == "" and options.filetype ~= "neo-tree"
+    return options.buftype == "" and options.filetype ~= "oil"
   end
   local anchor = is_editor(current) and current or nil
   if not anchor then

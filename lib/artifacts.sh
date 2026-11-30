@@ -8,10 +8,18 @@ dotfiles_artifact_contract() {
         kitty) ART_VERSION="$KITTY_VERSION"; ART_MIN="$KITTY_MIN_VERSION"; ART_CMD=kitty; ART_EXEC=bin/kitty ;;
         serie) ART_VERSION="$SERIE_VERSION"; ART_MIN="$SERIE_MIN_VERSION"; ART_CMD=serie; ART_EXEC=serie ;;
         treesitter-cli) ART_VERSION="$TREE_SITTER_VERSION"; ART_MIN="$TREE_SITTER_MIN_VERSION"; ART_CMD=tree-sitter; ART_EXEC=tree-sitter ;;
+        vscode) ART_VERSION="$VSCODE_VERSION"; ART_MIN="$VSCODE_VERSION"; ART_CMD=code; ART_EXEC=code ;;
+        zen) ART_VERSION="$ZEN_VERSION"; ART_MIN="$ZEN_VERSION"; ART_CMD=zen; ART_EXEC=zen ;;
+        fastfetch) ART_VERSION="$FASTFETCH_VERSION"; ART_MIN="$FASTFETCH_VERSION"; ART_CMD=fastfetch; ART_EXEC=usr/bin/fastfetch ;;
         fonts) ART_VERSION="$NERD_FONT_VERSION"; ART_MIN="$NERD_FONT_VERSION"; ART_CMD=""; ART_EXEC="" ;;
         *) return 1 ;;
     esac
     ART_VERSION="${ART_VERSION#v}"
+}
+
+dotfiles_artifact_url_valid() {
+    [[ "$1" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ ||
+       "$1" =~ ^https://vscode\.download\.prss\.microsoft\.com/dbazure/download/stable/[a-f0-9]{40}/code-stable-(x64|arm64)-[0-9]+\.tar\.gz$ ]]
 }
 
 dotfiles_artifact_catalog() {
@@ -25,7 +33,8 @@ dotfiles_artifact_catalog() {
     while IFS='|' read -r name version cpu url sha format root glibc size entries bytes extra; do
         [[ -n "$name" && "$name" != \#* ]] || continue
         [[ "$name" == "$module" && "$version" == "$ART_VERSION" && ( "$cpu" == "$arch" || "$cpu" == any ) ]] || continue
-        [[ -z "$extra" && "$url" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ &&
+        dotfiles_artifact_url_valid "$url" || return 1
+        [[ -z "$extra" &&
            "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip ) &&
            "$root" =~ ^[[:alnum:]_.-]+$ && ( "$glibc" == - || "$glibc" =~ ^[0-9]+\.[0-9]+$ ) &&
            "$size" =~ ^[1-9][0-9]*$ ]] || return 1
@@ -94,9 +103,9 @@ dotfiles_artifact_receipt() {
     mapfile -t lines < "$container/receipt" || die "Recibo ilegible: $container"
     (( ${#lines[@]} == 1 )) || die "Recibo invalido: $container"
     IFS='|' read -r RECEIPT_VERSION RECEIPT_ARCH RECEIPT_SHA RECEIPT_URL RECEIPT_FINGERPRINT extra <<< "${lines[0]}"
-    [[ -z "$extra" && "$RECEIPT_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ &&
+    dotfiles_artifact_url_valid "$RECEIPT_URL" || die "Origen de recibo invalido."
+    [[ -z "$extra" && "$RECEIPT_VERSION" =~ ^[0-9]+(\.[0-9]+)+(-b)?$ &&
        "$RECEIPT_ARCH" =~ ^(x86_64|aarch64|any)$ && "$RECEIPT_SHA" =~ ^[a-f0-9]{64}$ &&
-       "$RECEIPT_URL" =~ ^https://github\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$ &&
        "$RECEIPT_FINGERPRINT" =~ ^[a-f0-9]{64}$ &&
        "$container" == "$ART_ROOT/$RECEIPT_VERSION-$RECEIPT_ARCH-$RECEIPT_SHA" ]] || die "Recibo invalido: $container"
     if [[ "$verify" == 1 ]]; then
@@ -154,6 +163,9 @@ dotfiles_artifact_version() {
     case "$module" in
         nvim) "$binary" --version 2>/dev/null | sed -n '1s/^NVIM v//p' ;;
         kitty|treesitter-cli) "$binary" --version 2>/dev/null | awk 'NR==1 {print $2}' ;;
+        vscode) "$binary" --version 2>/dev/null | sed -n '1p' ;;
+        zen) "$binary" --version 2>/dev/null | awk 'NR==1 {sub(/b$/, "-b", $NF); print $NF}' ;;
+        fastfetch) "$binary" --version 2>/dev/null | awk 'NR==1 {print $2}' ;;
         serie) "$binary" --version 2>/dev/null | awk '$1=="serie" {print $2; exit}' ;;
         *) return 1 ;;
     esac
@@ -186,7 +198,17 @@ dotfiles_artifact_payload_check() {
     [[ -f "$payload/$ART_EXEC" && ! -L "$payload/$ART_EXEC" && -x "$payload/$ART_EXEC" ]] ||
         die "El artefacto no contiene un ejecutable valido: $ART_EXEC"
     python3 "$DOTFILES_ROOT/lib/archive.py" elf "$payload/$ART_EXEC" "$arch" || die "Arquitectura incompatible."
-    observed="$(dotfiles_artifact_version "$module" "$payload/$ART_EXEC")" || die "No se pudo ejecutar $module."
+    local probe="$payload/$ART_EXEC"
+    if [[ "$module" == vscode ]]; then
+        [[ -f "$payload/bin/code" && ! -L "$payload/bin/code" && -x "$payload/bin/code" &&
+           -f "$payload/resources/app/resources/linux/code.png" &&
+           -f "$payload/chrome-sandbox" && ! -L "$payload/chrome-sandbox" &&
+           ! -u "$payload/chrome-sandbox" && ! -g "$payload/chrome-sandbox" ]] || die "Paquete VS Code incompatible."
+        probe="$payload/bin/code"
+    elif [[ "$module" == zen ]]; then
+        [[ -f "$payload/browser/chrome/icons/default/default128.png" ]] || die "Paquete Zen incompleto."
+    fi
+    observed="$(dotfiles_artifact_version "$module" "$probe")" || die "No se pudo ejecutar $module."
     [[ "$observed" == "$expected" ]] && version_ge "$observed" "$ART_MIN" ||
         die "$module: version inesperada $observed (se esperaba $expected)."
     if [[ "$module" == kitty ]]; then
@@ -217,7 +239,7 @@ dotfiles_artifact_activate() {
 }
 
 dotfiles_artifact_install() (
-    local module="$1" current="" external="" arch container stage="" archive payload fingerprint
+    local module="$1" current="" external="" arch container stage="" archive payload fingerprint policy=-
     dotfiles_artifact_contract "$module" || die "Artefacto desconocido."
     dotfiles_state_paths
     dotfiles_artifact_paths_preflight "$module" 0
@@ -281,13 +303,27 @@ dotfiles_artifact_install() (
         [[ "$(stat -c %s -- "$archive")" == "$ART_SIZE" ]] &&
             printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
             die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
-        python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" ||
+        if [[ "$module" == vscode ]]; then policy=vscode; fi
+        python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$ART_FORMAT" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
             die "Archivo de $module incompatible; referencia anterior intacta."
         dotfiles_artifact_payload_check "$module" "$payload" "$ART_VERSION" "$ART_ARCH"
         if [[ "$module" == kitty ]]; then
             [[ ! -e "$payload/guts-kitty.desktop" && ! -L "$payload/guts-kitty.desktop" ]] || die "Lanzador inesperado en paquete."
             python3 "$DOTFILES_ROOT/lib/archive.py" desktop "$payload/guts-kitty.desktop" \
                 "$ART_ACTIVE/payload/bin/kitty" "$ART_ACTIVE/payload/share/icons/hicolor/256x256/apps/kitty.png"
+        elif [[ "$module" == vscode || "$module" == zen ]]; then
+            [[ ! -e "$payload/guts-$module.desktop" && ! -L "$payload/guts-$module.desktop" ]] || die "Lanzador inesperado."
+            if [[ "$module" == vscode ]]; then
+                python3 "$DOTFILES_ROOT/lib/archive.py" desktop "$payload/guts-vscode.desktop" \
+                    "$ART_ACTIVE/payload/bin/code" "$ART_ACTIVE/payload/resources/app/resources/linux/code.png" vscode
+            else
+                python3 "$DOTFILES_ROOT/lib/archive.py" desktop "$payload/guts-zen.desktop" \
+                    "$ART_ACTIVE/payload/zen" "$ART_ACTIVE/payload/browser/chrome/icons/default/default128.png" zen
+                # Las actualizaciones del navegador no deben mutar un payload C4.
+                [[ ! -e "$payload/distribution" && ! -L "$payload/distribution" ]] || die "Politica Zen preexistente."
+                mkdir -- "$payload/distribution"
+                printf '%s\n' '{"policies":{"DisableAppUpdate":true}}' > "$payload/distribution/policies.json"
+            fi
         elif [[ "$module" == fonts ]]; then
             [[ ! -e "$payload/.version" && ! -L "$payload/.version" ]] || die "Marcador inesperado en paquete."
             printf 'v%s\n' "$ART_VERSION" > "$payload/.version"

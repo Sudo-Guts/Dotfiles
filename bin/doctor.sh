@@ -121,6 +121,12 @@ if dotfiles_module_enabled treesitter-cli && command -v tree-sitter >/dev/null; 
     current="$(tree-sitter --version | awk '{print $2}')"
     binary_satisfies "$current" "$TREE_SITTER_MIN_VERSION" "$TREE_SITTER_VERSION" || pending "Tree-sitter $current no cumple la versión requerida."
 fi
+for module in vscode zen fastfetch; do
+    if dotfiles_module_enabled "$module" && dotfiles_artifact_contract "$module" && command -v "$ART_CMD" >/dev/null; then
+        current="$(dotfiles_artifact_version "$module" "$(type -P "$ART_CMD")" || true)"
+        binary_satisfies "$current" "$ART_MIN" "$ART_VERSION" || pending "$module ${current:-desconocida} no cumple la version requerida."
+    fi
+done
 if dotfiles_module_enabled fonts; then
     font_dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont"
     if [[ ! -f "$font_dir/.version" ]] || ! version_ge "$(cat "$font_dir/.version")" "$NERD_FONT_VERSION" || [[ -z "$(find "$font_dir" -type f \( -name '*.ttf' -o -name '*.otf' \) -print -quit)" ]]; then

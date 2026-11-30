@@ -25,7 +25,7 @@ return {
       dashboard.button("f", "  Buscar archivo", ":Telescope find_files<CR>"),
       dashboard.button("g", "󱎸  Buscar texto", ":Telescope live_grep<CR>"),
       dashboard.button("r", "󰋚  Recientes", ":Telescope oldfiles<CR>"),
-      dashboard.button("e", "󰙅  Proyecto", ":Neotree reveal<CR>"),
+      dashboard.button("e", "󰙅  Proyecto", ":Oil<CR>"),
       dashboard.button("s", "󰁯  Sesión", ":lua require('persistence').load()<CR>"),
       dashboard.button("l", "󰒲  Plugins", ":Lazy<CR>"),
       dashboard.button("m", "󰏖  Herramientas", ":Mason<CR>"),

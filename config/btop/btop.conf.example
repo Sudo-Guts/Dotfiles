@@ -1,0 +1,5 @@
+# GUTS Mocha
+color_theme = "mocha"
+theme_background = False
+truecolor = True
+vim_keys = True

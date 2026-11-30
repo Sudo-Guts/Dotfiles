@@ -70,6 +70,18 @@ function M.status()
     return result
 end
 
+-- La etiqueta fija la identidad del registro; el hash comprueba sus bytes.
+function M.registry_locked()
+  local root = require("mason.settings").current.install_root_dir
+  local path = root .. "/registries/github/mason-org/mason-registry/registry.json"
+  local file = io.open(path, "rb")
+  if not file then return false end
+  local data = file:read(16 * 1024 * 1024 + 1)
+  file:close()
+  return data ~= nil and #data <= 16 * 1024 * 1024
+    and vim.fn.sha256(data) == "805c49e30741e215913ee4b3d8c7c2a858f19b5131e4571155802e56449f2e89"
+end
+
 function M.install(wait)
   local registry = require("mason-registry")
   local update = vim.env.DOTFILES_UPDATE == "1"
@@ -95,6 +107,11 @@ function M.install(wait)
   registry.refresh(function(ok)
     if not ok then
       failed[#failed + 1] = "registro Mason"
+      finish()
+      return
+    end
+    if not M.registry_locked() then
+      failed[#failed + 1] = "registro Mason distinto del SHA-256 fijado"
       finish()
       return
     end

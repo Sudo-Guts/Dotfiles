@@ -49,7 +49,7 @@ solo como evidencia. SHA-256 del registry.json.zip:
 `150146ffe57905839ca92890407b98555c99bfd6b0d1ee3c22151aea88e9e317`.
 SHA-256 del JSON: `805c49e30741e215913ee4b3d8c7c2a858f19b5131e4571155802e56449f2e89`.
 Ambos coinciden con checksums.txt; el ZIP coincide con el digest oficial.
-La foto tiene 608 recetas; **no es un lock del registro en ejecucion**.
+La foto tiene 608 recetas; **en C5 no era un lock del registro en ejecución; D2 fija esta misma foto**.
 
 | Receta | Objetivo intacto | Version por defecto observada | Fuente y limite |
 | --- | --- | --- | --- |
@@ -66,13 +66,18 @@ La foto tiene 608 recetas; **no es un lock del registro en ejecucion**.
 
 Consultas de metadata: [Pyright](https://registry.npmjs.org/pyright/1.1.414),
 [VSG](https://pypi.org/pypi/vsg/3.35.0/json), [debugpy](https://pypi.org/pypi/debugpy/1.8.22/json).
-Los purl del registro y los targets de Dotfiles no incluyen hashes de cada
-artefacto ni un lock de todas las ruedas/dependencias. Mason admite un
-registro GitHub versionado en su fuente 2.3.1, pero el registro configurado
-actualmente no esta fijado y tools.install ejecuta refresh cuando necesita
-instalar. No se sustituyen opciones internas del plugin desde otro lugar
-ni se fuerza un registro que no ha sido validado con los targets antiguos.
-Una receta puede cambiar la seleccion o el nombre de un asset anterior.
+Los purl del registro y los targets no incluyen hashes de todos los
+artefactos ni un lock de todas las ruedas/dependencias. D2 fija la release
+anterior en Mason 2.3.1 y bloquea la preparación explícita de herramientas
+si el JSON local no coincide con SHA-256
+`805c49e30741e215913ee4b3d8c7c2a858f19b5131e4571155802e56449f2e89`.
+No se refresca automáticamente al abrir el editor o el panel Mason.
+Los paquetes del sistema siguen a cargo de Dotfiles, no de Mason.
+Se conservan los targets históricos; resolver versiones antiguas todavía
+depende de los proveedores y de las recetas específicas (incluyendo
+dependencias npm/PyPI). Si el cache fijado se alteró, la preparación falla
+sin instalar; no se borra automáticamente el cache. El inventario permite
+diagnosticar el problema. No se certifica aún una instalación integral.
 
 ## Inventario local
 
@@ -98,6 +103,5 @@ persistente del ultimo intento explicito distingue:
 No se escribe identidad, credenciales ni opciones de autenticacion.
 El inventario es evidencia local, no certifica hash o funcionamiento de
 cada binario ni cambia la politica de reconciliacion del editor. La
-prueba integral de todos los proveedores y un lock de registro, assets y
-dependencias Python/npm quedan para la ampliacion del entorno. El directorio
-config/nvim no se modifica en C5. No se declara reproducibilidad completa.
+prueba integral de todos los proveedores y el lock de assets y
+dependencias Python/npm quedan pendientes. No se declara reproducibilidad completa.

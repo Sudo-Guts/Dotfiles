@@ -35,7 +35,7 @@ publish_inventory() {
     if [[ -f "$inventory" ]] && cmp -s -- "$DOTFILES_MASON_INVENTORY" "$inventory"; then return 0; fi
     temporary="$(umask 077; mktemp -- "$DOTFILES_STATE_DIR/.mason-inventory.XXXXXX")" || return 1
     cat -- "$DOTFILES_MASON_INVENTORY" > "$temporary" && mv -fT -- "$temporary" "$inventory" || return 1
-    log "Inventario Mason: $inventory (recibos y versiones observables; registro mutable)."
+    log "Inventario Mason: $inventory (recibos y versiones observables; registro fijado; dependencias transitivas no congeladas)."
 }
 
 # Una comprobación local evita restaurar o descargar componentes ya preparados.

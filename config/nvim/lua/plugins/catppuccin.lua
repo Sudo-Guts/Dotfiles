@@ -11,7 +11,6 @@ return {
       gitsigns = true,
       treesitter = true,
       notify = true,
-      neotree = true,
       mason = true,
       which_key = true,
       dap = true,

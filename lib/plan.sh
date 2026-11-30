@@ -107,6 +107,12 @@ dotfiles_provider_info() {
             DOTFILES_PROVIDER_TARGET="$SERIE_VERSION"
             DOTFILES_PROVIDER_MIN="$SERIE_MIN_VERSION"
             DOTFILES_PROVIDER_ASSET="https://github.com/lusingander/serie/releases/tag/$SERIE_VERSION; serie-${SERIE_VERSION#v}-$arch-unknown-linux-musl.tar.gz (SHA-256 fijado)" ;;
+        vscode|zen|fastfetch)
+            dotfiles_artifact_contract "$module" || return 1
+            DOTFILES_PROVIDER_COMMAND="$ART_CMD"
+            DOTFILES_PROVIDER_MIN="$ART_MIN"
+            DOTFILES_PROVIDER_TARGET="$ART_VERSION"
+            DOTFILES_PROVIDER_ASSET="artefacto oficial fijado en setup/artifacts.conf" ;;
         python)
             DOTFILES_PROVIDER_COMMAND=node
             DOTFILES_PROVIDER_PACKAGE=nodejs
@@ -385,7 +391,7 @@ dotfiles_plan_packages() {
         done
     done
     dotfiles_providers_preflight
-    dotfiles_plan_note INFO "Iosevka Nerd Font $NERD_FONT_VERSION (Iosevka.tar.xz); Zsh fijado por commit; registro Mason mutable, sin consulta de red."
+    dotfiles_plan_note INFO "Iosevka Nerd Font $NERD_FONT_VERSION (Iosevka.tar.xz); Zsh fijado por commit; registro Mason fijado para preparacion explicita, dependencias transitivas no congeladas; sin consulta de red."
     if [[ -f "$DOTFILES_STATE_DIR/mason.inventory.tsv" && ! -L "$DOTFILES_STATE_DIR/mason.inventory.tsv" ]]; then
         dotfiles_plan_note INFO "Ultimo inventario Mason de preparacion explicita: $DOTFILES_STATE_DIR/mason.inventory.tsv (no certifica estado actual)."
     fi
