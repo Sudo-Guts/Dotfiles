@@ -45,5 +45,6 @@ de archivos a tu diseño antes de utilizarlo.
 
 Los objetivos floorplan, placement (place), cts, routing (route),
 sta, drc, lvs, gdsii (gds) y all **fallan explícitamente sin generar resultados**: todavía no
-hay combinación OpenROAD/ORFS/PDK/signoff aprobada. Los tests físicos
+hay proveedor OpenROAD/OpenSTA y flujo directo Open PDKs aprobados.
+La instalación de Core no levanta estos gates. Los tests físicos
 acotados de SKY130 no sustituyen un flujo completo. Consulta setup/VLSI.md.

@@ -3,12 +3,16 @@
 **Open Source Digital VLSI Development Environment** es la arquitectura
 objetivo del proyecto. [Digital VLSI](setup/VLSI.md) documenta los proveedores,
 pruebas reales y límites del flujo RTL-to-GDSII (GF180MCU y SKY130).
-Los módulos EDA/PDK son obligatorios; no existen flags `--with-asic` ni
-`--with-vlsi`. **Core no está completo: install/update quedan bloqueados
-hasta aprobar OpenROAD/OpenSTA y el flujo físico directo con Open PDKs.**
-Consulta `dotfiles plan` antes de intentar instalar o migrar tu entorno.
-La [guía de cierre de Core](setup/CORE_COMPLETION.md) documenta la validación
-externa pendiente sin instalar sobre Workstation.
+OSS CAD Suite, ambos PDK y los verificadores son obligatorios; no existen
+flags `--with-asic` ni `--with-vlsi`. **Core se puede aplicar sin aprobar
+OpenROAD/OpenSTA ni signoff físico** si satisface los demás requisitos.
+Estas capacidades siguen diferidas; los gates físicos no cambian y ORFS
+queda experimental, sin instalación automática. Esto no certifica una
+instalación integral real en Noble ni un flujo RTL-to-GDSII validado.
+Consulta la [guía de instalación y migración](setup/CORE_INSTALLATION_RELEASE.md)
+y ejecuta `dotfiles plan` antes de aplicar. La
+[guía del laboratorio físico](setup/CORE_COMPLETION.md) conserva las pruebas
+y la validación externa pendiente.
 
 Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
 plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de
@@ -40,7 +44,7 @@ Verilog/SystemVerilog, VHDL, Python y C/C++; no requieren flags adicionales.
 | Utilidades | ripgrep, fd, fzf, tree, portapapeles X11/Wayland, Btop, Fastfetch e Iosevka Nerd Font |
 | C/C++ | GCC/G++, Make, CMake, Ninja, Bear, clangd, clang-format, GDB y CodeLLDB |
 | HDL | Icarus Verilog/vvp, GHDL, GTKWave, Verible, VHDL LS, VSG y Verilator |
-| Digital VLSI | OSS CAD Suite (Yosys, ABC, SBY, EQY, Z3, Slang, GHDL), GF180MCU, SKY130 y verificadores; OpenROAD/OpenSTA y signoff pendientes (ORFS conservado hasta validar su reemplazo) |
+| Digital VLSI | OSS CAD Suite (Yosys, ABC, SBY, EQY, Z3, Slang, GHDL), GF180MCU, SKY130, KLayout Python, Magic, KLayout y Netgen; OpenROAD/OpenSTA y signoff diferidos; ORFS experimental |
 | Python | Python 3, soporte para entornos virtuales, Pyright, Ruff y debugpy; Node/npm para Pyright |
 | Editores | Neovim con Oil (explorador), VS Code, parsers de Tree-sitter y herramientas auxiliares para Lua y shell |
 | Navegador | Zen Browser |
@@ -239,7 +243,10 @@ registrado como aplicado al terminar. Si falla, corrige el error y repite `insta
 `update` mantiene la protección frente a revisiones antiguas; la migración nunca
 se hace automáticamente. El repositorio debe estar sin cambios locales.
 
-### Migración futura desde v1.0.0 en ~/.dotfiles
+### Migración desde v1.0.0 en ~/.dotfiles
+
+Sigue el [procedimiento de migración de Core](setup/CORE_INSTALLATION_RELEASE.md)
+para esta entrega; no ejecutar extensiones físicas diferidas.
 
 La ubicación recomendada es `~/.dotfiles`, no una ruta obligatoria en los
 scripts. No clones encima, borres ni renombres una instalación activa.

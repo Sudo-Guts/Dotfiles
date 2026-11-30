@@ -3,9 +3,11 @@
 La arquitectura aprobada usa Open PDKs como única fuente de datos
 tecnológicos, con GF180MCU C primero y SKY130A HD después. Se mantienen
 la cadena lógica V1–V4/V7.1, el catálogo C4, el diario C3 y los gates.
-ORFS ya no es una dependencia objetivo, pero **no se retira todavía del
-manifiesto ni del bootstrap**: hace falta validación física suficiente.
-No se cambia la plantilla ASIC de producción.
+Desde Core Installation Release, ORFS queda experimental en el manifiesto
+y no se instala automáticamente. Se conserva su infraestructura y cualquier
+copia anterior. OpenROAD/OpenSTA y signoff quedan diferidos de Core, sin
+aprobar sus gates. No se cambia el comportamiento físico de la plantilla ASIC.
+Ver [entrega de Core](CORE_INSTALLATION_RELEASE.md).
 
 ## Proveedor independiente de OpenROAD
 
@@ -191,8 +193,9 @@ make -C "$REPO/tests/vlsi/direct" gds drc lvs
    Noble anterior). No afirmar signoff de foundry.
 6. Sólo después de evidencia GF180 C, adaptar comandos para SKY130A HD
    con sus propios tech/RCX/decks. Validar contador y conservar negativas.
-   Recién entonces evaluar retirar ORFS de manifiesto, proveedores y
-   doctor, actualizar plantilla ASIC y promover gates explícitamente.
+   Recién entonces evaluar retirar la infraestructura experimental ORFS,
+   actualizar la plantilla ASIC y promover gates explícitamente. ORFS
+   ya no se selecciona al instalar Core.
 
 No se instala nada en Workstation, no se usa /opt y no se levanta ningún
 gate durante el laboratorio.

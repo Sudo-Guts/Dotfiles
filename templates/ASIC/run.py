@@ -188,7 +188,7 @@ def run_goal(target):
         return
     target = ALIASES.get(target, target)
     if target in PHYSICAL or target == "all":
-        raise ValueError(f"{target}: gate OpenROAD/ORFS/PDK/signoff pendiente; no se generó salida")
+        raise ValueError(f"{target}: gate OpenROAD/Open PDKs/signoff pendiente; no se generó salida")
     if target not in LOGICAL | {"check", "gui", "clean"}:
         raise ValueError(f"Objetivo desconocido: {target}")
     tech = os.environ.get("TECHNOLOGY", "gf180")

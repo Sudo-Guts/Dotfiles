@@ -11,7 +11,7 @@ dotfiles_modules_load() {
     while IFS='|' read -r name kind dependencies commands packages extra || [[ -n "$name" ]]; do
         [[ -n "$name" && "$name" != \#* ]] || continue
         [[ "$name" =~ ^[a-z][a-z0-9-]*$ && -z "$extra" && ! ${DOTFILES_MODULE_KIND[$name]+yes} ]] || die "Módulo inválido o duplicado: $name"
-        [[ "$kind" == core || "$kind" == optional || "$kind" == gnome ]] || die "Selección de módulo inválida: $name"
+        [[ "$kind" == core || "$kind" == optional || "$kind" == gnome || "$kind" == deferred || "$kind" == experimental ]] || die "Selección de módulo inválida: $name"
         [[ "$kind" != optional || "$name" =~ ^[a-z]+$ ]] || die "Nombre opcional inválido: $name"
         [[ -f "$DOTFILES_ROOT/setup/modules/$name.sh" ]] || die "Falta el instalador del módulo: $name"
         for dependency in $dependencies; do
@@ -30,9 +30,9 @@ dotfiles_module_enabled() {
     local name="$1" variable
     case "${DOTFILES_MODULE_KIND[$name]:-}" in
         core) return 0 ;;
-        # Capacidad reservada para Desktop. No pertenece a la seleccion
-        # de Core ni se activa por sesion, flags o estado historico.
-        gnome) return 1 ;;
+        # Desktop reservado, capacidades diferidas e infraestructura experimental:
+        # fuera de la seleccion Core, sin activacion por flags ni estado historico.
+        gnome|deferred|experimental) return 1 ;;
         optional)
             variable="DOTFILES_WITH_${name^^}"
             [[ "${!variable:-0}" == 1 ]] ;;

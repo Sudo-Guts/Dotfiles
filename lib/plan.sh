@@ -238,12 +238,7 @@ dotfiles_providers_preflight() {
 # Los indices locales desconocidos no son un veto a APT: el backend puede
 # refrescarlos al instalar. Los bloqueos comprobables si impiden aplicar.
 dotfiles_apply_preflight() {
-    local module
-    for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
-        if dotfiles_vlsi_gate "$module"; then
-            die "$module: proveedor pendiente. $DOTFILES_VLSI_GATE_REASON"
-        fi
-    done
+    dotfiles_vlsi_release_report
     dotfiles_paths_preflight
     dotfiles_git_config_preflight
     dotfiles_zsh_preflight
@@ -478,6 +473,11 @@ dotfiles_plan() {
         if [[ "${DOTFILES_MODULE_KIND[$module]}" == core ]]; then core+=("$module"); fi
     done
     dotfiles_plan_note INFO "Obligatorios: ${core[*]}"
+    if message="$(dotfiles_vlsi_release_report 2>&1)"; then
+        printf '%s\n' "$message"
+    else
+        dotfiles_plan_note BLOQUEO "${message:-Contrato VLSI invalido.}"
+    fi
     dotfiles_plan_note INFO "Opcionales solicitados: ${*:-ninguno}"
     dotfiles_plan_note INFO "GNOME: capacidad grafica independiente de Core; perfil grafico no implementado. No se comprueba la sesion ni sus herramientas."
     if dotfiles_plan_validate dotfiles_state_load; then

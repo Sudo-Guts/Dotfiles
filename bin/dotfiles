@@ -34,7 +34,9 @@ Opciones de install, update y plan:
 
 plan acepta las opciones de install, pero no aplica cambios, solicita sudo,
 actualiza índices ni consulta el remoto. Los candidatos son locales.
-La instalación base incluye C/C++, Python, Verilog/SystemVerilog y VHDL.
+La instalación base incluye C/C++, Python, HDL, OSS CAD Suite, ambos PDK
+y verificadores físicos. OpenROAD/OpenSTA y signoff físicos quedan diferidos;
+ORFS es experimental. Los gates físicos siguen activos.
 GNOME es independiente de Core; el perfil gráfico todavía no está implementado.
 La personalización gráfica se gestionará mediante una operación explícita.
 Serie se instala por defecto para explorar el grafo Git con glpick.

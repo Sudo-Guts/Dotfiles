@@ -66,7 +66,7 @@ dotfiles_packages_arch_load() {
     done < "$file"
 }
 
-# Gate de capacidades obligatorias no validadas. Solo datos del repositorio.
+# Gate de capacidades fisicas no validadas, independiente de la seleccion Core. Solo datos del repositorio.
 dotfiles_vlsi_gate() {
     local module="$1" row name status reason extra
     case "$module" in openroad|vlsi-signoff) ;; *) return 1 ;; esac
@@ -75,6 +75,32 @@ dotfiles_vlsi_gate() {
     IFS='|' read -r name status reason extra <<< "$row"
     [[ "$name" == "$module" && "$status" == pending && -n "$reason" && -z "$extra" ]] || die "Decision VLSI invalida: $module."
     DOTFILES_VLSI_GATE_REASON="$reason"
+}
+
+# La entrega instala Core sin ejecutar los módulos físicos diferidos.
+# Leer los gates incluso cuando no se seleccionan; una decision ausente o
+# invalida sigue siendo un error de contrato, no una aprobacion implicita.
+dotfiles_vlsi_release_report() {
+    local module tool binary
+    for module in openroad vlsi-signoff; do
+        [[ "${DOTFILES_MODULE_KIND[$module]:-}" == deferred ]] ||
+            die "Contrato de entrega invalido: $module debe estar diferido."
+        dotfiles_vlsi_gate "$module" || die "Falta gate fisico: $module."
+        case "$module" in
+            openroad)
+                log "[DIFERIDO] openroad: OpenROAD/OpenSTA no se instalan ni certifican en esta entrega. $DOTFILES_VLSI_GATE_REASON"
+                for tool in openroad sta; do
+                    binary="$(type -P "$tool" || true)"
+                    log "$tool: ${binary:-ausente en PATH} (sin proveedor validado; no ejecutado)"
+                done ;;
+            vlsi-signoff)
+                log "[PENDIENTE DE VALIDACION] vlsi-signoff: $DOTFILES_VLSI_GATE_REASON" ;;
+        esac
+    done
+    [[ "${DOTFILES_MODULE_KIND[orfs]:-}" == experimental ]] ||
+        die "Contrato de entrega invalido: ORFS debe ser experimental."
+    log "[EXPERIMENTAL] orfs: fuera de Core; no se instala, actualiza ni retira una copia anterior."
+    log "Los gates fisicos siguen activos. Core instalado no equivale a RTL-to-GDSII validado."
 }
 
 # Resultados de resolucion para instaladores y doctor; nunca instala ni activa

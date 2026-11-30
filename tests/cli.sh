@@ -45,6 +45,9 @@ done
 expect_rejection 'Opción desconocida' install --with-unknown
 expect_rejection 'Opción desconocida en update' update --with-unknown
 expect_rejection 'Opción desconocida en plan' plan --with-unknown
+expect_rejection 'OpenROAD no es opcional' plan --with-openroad
+expect_rejection 'ORFS experimental no es opcional' install --with-orfs
+expect_rejection 'Signoff no es opcional' update --with-vlsi-signoff
 expect_rejection 'HDL pertenece al núcleo en plan' plan --with-hdl
 expect_rejection 'Python pertenece al núcleo en plan' plan --with-python
 expect_rejection 'Flag opcional vacío' install --with-

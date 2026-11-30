@@ -42,6 +42,7 @@ source "$DOTFILES_ROOT/lib/artifacts.sh"
 source "$DOTFILES_ROOT/lib/zsh-revisions.sh"
 source "$DOTFILES_ROOT/lib/eda.sh"
 dotfiles_modules_select
+if ! (dotfiles_vlsi_release_report); then pending "Contrato de entrega VLSI invalido."; fi
 for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     if dotfiles_artifact_contract "$module"; then
         if ! (dotfiles_artifact_status "$module" 1); then pending "Artefacto $module: recibo o activadores incompatibles."; fi
@@ -51,12 +52,11 @@ for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
             pending "KLayout Python: wheel o ABI incompatible."
         fi
     fi
-    if [[ "$module" == physical-verification ]] && ! dotfiles_eda_native_available; then
-        pending "Verificadores fisicos nativos incompletos."
-    fi
-    if [[ "$module" == orfs ]]; then
-        if ! (payload="$(dotfiles_eda_payload orfs 0)" && dotfiles_orfs_payload_check "$payload"); then
-            pending "ORFS: fuente administrada incompleta."
+    if [[ "$module" == physical-verification ]]; then
+        if dotfiles_eda_native_available; then
+            log "OK verificadores fisicos nativos disponibles (Magic, KLayout, Netgen; signoff no validado)."
+        else
+            pending "Verificadores fisicos nativos incompletos."
         fi
     fi
     if [[ "$module" == pdk-gf180 || "$module" == pdk-sky130 ]]; then
@@ -161,5 +161,5 @@ if dotfiles_module_enabled fonts; then
         pending "FALTA Iosevka Nerd Font $NERD_FONT_VERSION"
     fi
 fi
-log "Comprobación terminada: $failures pendientes. En Neovim: :checkhealth"
+log "Comprobación Core terminada: $failures requisitos pendientes. Las capacidades fisicas diferidas no cuentan como fallo Core. En Neovim: :checkhealth"
 if (( failures > 0 )); then exit 1; fi

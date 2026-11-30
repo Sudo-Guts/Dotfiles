@@ -37,7 +37,9 @@ protección de enlaces y respaldos sin mover las responsabilidades anteriores.
 ## Inventario de módulos
 
 El manifiesto único de módulos es `setup/modules.conf`. Cada línea declara
-nombre, seleccion (`core`, `gnome` reservado para Desktop, u `optional`),
+nombre, selección (`core`, `optional`, `gnome` reservado para Desktop,
+`deferred` para capacidades Core temporalmente diferidas y `experimental`
+para infraestructura no seleccionada),
 dependencias, comandos de
 `doctor` y paquetes APT, separados por `|`. Se lee como datos, sin `source`
 ni `eval`. Los instaladores consumen sus paquetes con `apt_install_module`.
@@ -70,8 +72,9 @@ manifiesto y comparte la seleccion entre `plan`, el instalador y `doctor`.
 | Núcleo | `hdl` | GHDL, GTKWave e Icarus Verilog mediante APT |
 | Núcleo | `oss-cad` | Verilator, formal, síntesis y frontends Slang/GHDL; único proveedor aislado |
 | Núcleo | `pdk-gf180`, `pdk-sky130` | Assets Ciel fijados, verificados y activados por familia |
-| Núcleo | `orfs`, `openroad` | Fuentes ORFS fijadas; OpenROAD/OpenSTA bloqueados |
-| Núcleo | `klayout-python`, `physical-verification`, `vlsi-signoff` | Wheel fijado, verificadores nativos, gate de signoff pendiente |
+| Diferido | `openroad`, `vlsi-signoff` | Gates físicos activos; no se ejecutan sus instaladores desde Core |
+| Experimental | `orfs` | Fuente fijada, no seleccionada ni retirada automáticamente |
+| Núcleo | `klayout-python`, `physical-verification` | Wheel fijado y verificadores nativos (sin certificar signoff) |
 | Núcleo | `treesitter-cli` | CLI de Tree-sitter; utiliza descarga y extracción preparadas por `base` |
 | Núcleo | `nvim-tools` | Restaura plugins, instala herramientas Mason y compila parsers después de preparar Neovim, C/C++, Python, HDL y Tree-sitter CLI |
 | Desktop (reservado) | `gnome` | Fuera de Core; dependencias declaradas Kitty/Python, perfil no implementado |
@@ -91,8 +94,10 @@ del núcleo del mismo manifiesto. Clangd, clang-format y ShellCheck proceden de
 APT. Las versiones de herramientas y plugins mantienen sus archivos existentes.
 
 Consulta [Digital VLSI](VLSI.md) para los locks, pruebas y gates obligatorios.
-Los gates pendientes bloquean install/update antes de aplicar cambios, no
-impiden plan, doctor ni usar un proveedor ya preparado mediante `dotfiles eda`.
+Los gates físicos pendientes no bloquean Core; sí rechazan las operaciones
+físicas no validadas. `plan`, `install`, `update` y `doctor` distinguen
+capacidades diferidas y ORFS experimental. Los restantes bloqueos, incluidos
+GHDL en Arch y las ABI, se mantienen. Ver la [entrega Core](CORE_INSTALLATION_RELEASE.md).
 
 Python 3 tambien ejecuta la serializacion de perfiles
 de C/C++ y HDL desde Neovim. Node/npm ejecutan e instalan Pyright. No se

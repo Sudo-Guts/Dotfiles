@@ -181,7 +181,8 @@ dotfiles_eda_dispatch() {
             dotfiles_eda_klayout_run "$payload" "$@"
             return $? ;;
         openroad|sta)
-            die "OpenROAD/OpenSTA: proveedor pendiente de validacion; consulta dotfiles plan." ;;
+            dotfiles_vlsi_gate openroad || die "Falta gate OpenROAD/OpenSTA."
+            die "OpenROAD/OpenSTA: proveedor pendiente de validacion. $DOTFILES_VLSI_GATE_REASON" ;;
         pdk)
             [[ $# == 2 && ( "$2" == gf180 || "$2" == sky130 ) ]] || die "Uso: dotfiles eda pdk <gf180|sky130>"
             dotfiles_eda_payload "pdk-$2"

@@ -525,3 +525,19 @@ Los bloqueos del proveedor OpenROAD/OpenSTA y de signoff siguen
 intactos. La receta mínima de validación externa y migración está en
 [CORE_COMPLETION.md](CORE_COMPLETION.md); ORFS y la plantilla productiva
 se mantienen hasta completar pruebas físicas.
+
+## Línea A — Core Installation Release
+
+Decisión posterior a la auditoría anterior: Core se instala sin esperar la
+validación física integral. `openroad` y `vlsi-signoff` son capacidades
+diferidas (no opcionales); `orfs` es experimental, no se selecciona
+automáticamente. Se conservan el catálogo, scripts y copias experimentales,
+y los dos registros pending de setup/vlsi-gates.conf. OSS CAD Suite,
+GF180MCU, SKY130, KLayout Python, Magic, KLayout y Netgen siguen en Core.
+Open PDKs es la única fuente tecnológica del flujo directo; ORFS no es
+dependencia del flujo objetivo. Los objetivos físicos productivos siguen
+rechazándose, incluso con un OpenROAD externo disponible. La existencia de
+herramientas no equivale a signoff. Ver
+[Core Installation Release](CORE_INSTALLATION_RELEASE.md) para instalación
+y migración; [CORE_COMPLETION.md](CORE_COMPLETION.md) para evidencia y
+validación física externa.

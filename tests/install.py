@@ -62,10 +62,7 @@ class InstallationTests(unittest.TestCase):
         platform = repo / "lib/platform.sh"
         platform.write_text(platform.read_text().replace("/etc/os-release", str(self.release)).replace("/usr/lib/os-release", str(self.base / "no-os-release")))
         if stubs:
-            # Solo las pruebas de transacciones simulan proveedores aprobados.
-            # El gate obligatorio real se verifica en tests/platform.py.
-            with (repo / "lib/packages.sh").open("a") as handle:
-                handle.write('\ndotfiles_vlsi_gate() { return 1; }\n')
+            # Se simulan solo instaladores, no la decision de los gates fisicos.
             for module in (repo / "setup/modules").glob("*.sh"):
                 module.write_text('#!/usr/bin/env bash\nset -eu\nname="${0##*/}"\nprintf "%s\\n" "${name%.sh}" >> "$TEST_MODULE_LOG"\n[[ "${TEST_FAIL_MODULE:-}" != "${name%.sh}" ]]\n')
             if stub_doctor:
@@ -94,8 +91,19 @@ class InstallationTests(unittest.TestCase):
 
     def test_core_and_persistent_options(self):
         repo = self.repository()
-        _, modules = self.install(repo)
-        self.assertTrue({"cpp", "python", "hdl", "tmux", "btop", "fastfetch", "vscode", "zen"}.issubset(modules))
+        # Un ORFS experimental previo no debe ser tocado ni requerido.
+        orfs = Path(self.env["HOME"]) / ".local/opt/dotfiles-artifacts/orfs"
+        orfs.mkdir(parents=True)
+        existing = orfs / "previous"
+        existing.mkdir()
+        (existing / "keep").write_text("preserve")
+        (orfs / "active").symlink_to(existing)
+        result, modules = self.install(repo)
+        self.assertTrue({"cpp", "python", "hdl", "tmux", "btop", "fastfetch", "vscode", "zen",
+                         "oss-cad", "pdk-gf180", "pdk-sky130", "klayout-python", "physical-verification"}.issubset(modules))
+        self.assertFalse({"openroad", "vlsi-signoff", "orfs"}.intersection(modules))
+        for text in ("[DIFERIDO] openroad:", "[PENDIENTE DE VALIDACION] vlsi-signoff:", "[EXPERIMENTAL] orfs:"):
+            self.assertIn(text, result.stdout)
         self.assertFalse({"avr", "riscv", "docker", "apache", "ssh", "gnome"}.intersection(modules))
         self.assertEqual(modules[-1], "nvim-tools")
         self.assertEqual(len(modules), len(set(modules)))
@@ -114,6 +122,9 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(self.state()["gnome"], "0")
         self.assertIn("--with-gnome es un alias histórico sin efecto", result.stdout)
         self.assertFalse(self.graphics_log.exists())
+        self.assertEqual((existing / "keep").read_text(), "preserve")
+        self.assertEqual((orfs / "active").readlink(), existing)
+        self.assertEqual(set(orfs.iterdir()), {existing, orfs / "active"})
 
     def test_all_optional_modules_selected_and_persisted(self):
         repo = self.repository()
@@ -182,7 +193,9 @@ class InstallationTests(unittest.TestCase):
         previous = self.state()["applied_commit"]
         expected = self.advance_fixture_upstream(repo, "upstream")
         self.module_log.unlink()
-        self.invoke(["bash", str(repo / "bin/dotfiles"), "update"])
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "update"])
+        self.assertIn("[DIFERIDO] openroad:", result.stdout)
+        self.assertFalse({"openroad", "vlsi-signoff", "orfs"}.intersection(self.module_log.read_text().splitlines()))
         self.assertEqual(self.state()["applied_commit"], expected)
         self.assertEqual(self.state()["pending_commit"], "")
         self.assertTrue({"apache", "riscv", "hdl", "python"}.issubset(self.module_log.read_text().splitlines()))
@@ -325,9 +338,7 @@ exec "{GIT}" "$@"
         # comprueba aparte con tests/vlsi-smoke.sh y tests/eda.py.
         with (repo / "lib/eda.sh").open("a") as handle:
             handle.write('\ndotfiles_eda_payload() { printf "/fixture/oss\\n"; }\ndotfiles_eda_oss_check() { return 0; }\ndotfiles_pdk_payload_check() { return 0; }\ndotfiles_orfs_payload_check() { return 0; }\ndotfiles_eda_klayout_check() { return 0; }\ndotfiles_eda_native_available() { return 0; }\n')
-        with (repo / "lib/packages.sh").open("a") as handle:
-            handle.write('\ndotfiles_vlsi_gate() { return 1; }\n')
-        self.git(repo, "add", "lib/eda.sh", "lib/packages.sh")
+        self.git(repo, "add", "lib/eda.sh")
         # Conservar gsettings como guardia de llamadas graficas, nunca como
         # herramienta falsa exitosa que oculte una dependencia de doctor.
         commands = {command.split(":", 1)[0] for row in rows if row[1] != "gnome" for command in row[3].split()}
@@ -461,7 +472,7 @@ esac
                     self.assertNotIn("gnome", modules)
                     if options:
                         self.assertIn("--with-gnome es un alias histórico sin efecto", result.stdout)
-                    self.assertIn("Comprobación terminada: 0 pendientes", result.stdout)
+                    self.assertIn("Comprobación Core terminada: 0 requisitos pendientes", result.stdout)
                     expected = self.advance_fixture_upstream(repo, f"upstream-{index}-{number}")
                     self.module_log.unlink()
                     # Siempre pasar el alias en update, incluido el reinicio
@@ -475,7 +486,7 @@ esac
                     for key in ("riscv", "docker", "apache", "ssh", "avr", "stm32"):
                         self.assertEqual(self.state()[key], "1")
                     diagnostic = self.invoke(["bash", str(repo / "bin/dotfiles"), "doctor"], **environment).stdout
-                    self.assertIn("Comprobación terminada: 0 pendientes", diagnostic)
+                    self.assertIn("Comprobación Core terminada: 0 requisitos pendientes", diagnostic)
                     self.assertIn(f"Estado historico GNOME: gnome={historical}", diagnostic)
                     self.assertIn("perfil gráfico no implementado", diagnostic)
                     self.assertNotIn("gsettings", diagnostic)
@@ -500,6 +511,23 @@ esac
         self.assertEqual(self.state()["pending_commit"], "")
         self.assertEqual(self.state()["applied_commit"], self.git(repo, "rev-parse", "HEAD").stdout.strip())
         self.assertFalse(self.graphics_log.exists())
+
+    def test_deferred_gates_do_not_hide_missing_pdk_or_native_verifiers(self):
+        repo = self.isolated_core_fixture()
+        with (repo / "lib/eda.sh").open("a") as handle:
+            handle.write('\ndotfiles_pdk_payload_check() { [[ "$1" != pdk-sky130 ]]; }\n'
+                         'dotfiles_eda_native_available() { return 1; }\n')
+        self.git(repo, "add", "lib/eda.sh")
+        self.git(repo, "commit", "-qm", "proveedores incompletos fixture")
+        result, modules = self.install(repo, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("[DIFERIDO] openroad:", result.stdout)
+        self.assertIn("pdk-sky130: proveedor administrado incompleto.", result.stdout)
+        self.assertIn("Verificadores fisicos nativos incompletos.", result.stdout)
+        self.assertTrue({"pdk-sky130", "physical-verification"}.issubset(modules))
+        self.assertFalse({"openroad", "vlsi-signoff", "orfs"}.intersection(modules))
+        self.assertEqual(self.state()["applied_commit"], "")
+        self.assertEqual(self.state()["pending_commit"], self.git(repo, "rev-parse", "HEAD").stdout.strip())
 
     def test_apt_install_skips_available_packages(self):
         repo = self.repository(stubs=False)

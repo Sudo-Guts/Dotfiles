@@ -1,4 +1,8 @@
-# Línea A — preparación de Core
+# Línea A — preparación de Core (informe anterior a Installation Release)
+
+La decisión posterior desacopla los gates físicos de la instalación general.
+Para instalar o migrar, seguir [Core Installation Release](CORE_INSTALLATION_RELEASE.md).
+Las evidencias y los bloqueos de operaciones físicas aquí registrados siguen vigentes.
 
 Base 67a649fae3b62d6d9c15c8490b6695bcd3b42a28. Objetivo Noble 24.04 LTS.
 Open PDKs es la única referencia del flujo directo. GF180 C y SKY130A HD
@@ -182,8 +186,9 @@ OpenROAD. La plantilla productiva sigue con gates.
 
 ## Core y opcionales en Noble
 
-Los dos bloques de instalación permanecen pendientes. Preparar una
-VM Noble con grupos de sistema completos, APT firmado y repositorios
+La validación real de Core y opcionales en Noble permanece pendiente.
+Los gates de las operaciones físicas no bloquean la entrega actual.
+Preparar una VM Noble con grupos de sistema completos, APT firmado y repositorios
 main/universe; comprobar `apt-cache policy` para las dependencias
 antes de aplicar. Ejemplo de diagnóstico sin instalar ni actualizar
 índices:
@@ -201,7 +206,8 @@ El [informe D1](NOBLE_VALIDATION.md) documenta el postinst fontconfig
 bloqueado por el mapeo de grupos, y V0.1/V6 documentan las restricciones
 de red/compilación. No repetir esos intentos en el mismo aislamiento.
 
-Tras aprobar ambos gates y revisar el commit, en una VM desechable:
+Tras revisar la revisión de Core Installation Release y resolver los demás
+bloqueos de plan, en una VM desechable:
 primero plan e instalación Core, repetir, doctor y check --nvim;
 después seleccionar los opcionales explícitamente. Docker puede
 configurar APT y activar el servicio; Apache y SSH pueden iniciarse
@@ -225,13 +231,14 @@ El commit 5549df1c51ae9f38a702b5b82e97d9e4306ab939 del tag v1.0.0
 es antecesor de dev y su estado ya usa schema=4. Se comprobó plan en
 clon temporal con ese commit aplicado y selecciones riscv, ssh, avr
 y stm32: conservó selección, gnome histórico, SHA del estado, índice
-y referencias Git; ambos gates bloquearon la aplicación. No migrar todavía.
+y referencias Git; ambos gates bloquearon la aplicación en esa revisión.
+La migración de la nueva entrega se describe en CORE_INSTALLATION_RELEASE.md.
 En la instalación real, primero respaldo externo de configuraciones,
 repositorios Zsh y estado/índice C3, revisar `git status --short --branch`
 y origen. Con la revisión Core aprobada, avanzar únicamente por
 fast-forward de un clon dev limpio; conservar las otras ramas/tags.
 Si el clon está en otra rama, no ejecutar el updater antiguo ni cambiarla
-automáticamente. Consulta la [migración del README](../README.md#migración-futura-desde-v100-en-dotfiles).
+automáticamente. Consulta la [migración del README](../README.md#migración-desde-v100-en-dotfiles).
 
 Revisar plan, no aplicar si hay bloqueos ni usar --migrate-state para
 eludirlos. Sólo con árbol limpio y autorización de aplicar, usar el
