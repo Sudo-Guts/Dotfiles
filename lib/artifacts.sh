@@ -16,6 +16,9 @@ dotfiles_artifact_contract() {
         vscode) ART_VERSION="$VSCODE_VERSION"; ART_MIN="$VSCODE_VERSION"; ART_CMD=code; ART_EXEC=code ;;
         zen) ART_VERSION="$ZEN_VERSION"; ART_MIN="$ZEN_VERSION"; ART_CMD=zen; ART_EXEC=zen ;;
         fastfetch) ART_VERSION="$FASTFETCH_VERSION"; ART_MIN="$FASTFETCH_VERSION"; ART_CMD=fastfetch; ART_EXEC=usr/bin/fastfetch ;;
+        typst) ART_VERSION="$TYPST_VERSION"; ART_MIN="$TYPST_VERSION"; ART_CMD=typst; ART_EXEC=typst; ART_MANAGED_ONLY=1 ;;
+        tinymist) ART_VERSION="$TINYMIST_VERSION"; ART_MIN="$TINYMIST_VERSION"; ART_CMD=tinymist; ART_EXEC=tinymist; ART_MANAGED_ONLY=1 ;;
+        websocat) ART_VERSION="$WEBSOCAT_VERSION"; ART_MIN="$WEBSOCAT_VERSION"; ART_CMD=websocat; ART_EXEC=websocat; ART_MANAGED_ONLY=1 ;;
         fonts) ART_VERSION="$NERD_FONT_VERSION"; ART_MIN="$NERD_FONT_VERSION"; ART_CMD=""; ART_EXEC="" ;;
         *) return 1 ;;
     esac
@@ -42,7 +45,7 @@ dotfiles_artifact_catalog() {
         [[ "$name" == "$module" && "$version" == "$ART_VERSION" && ( "$cpu" == "$arch" || "$cpu" == any ) ]] || continue
         dotfiles_artifact_url_valid "$url" || return 1
         [[ -z "$extra" &&
-           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip || "$format" == pdk || "$format" == git-tar ) &&
+           "$sha" =~ ^[a-f0-9]{64}$ && ( "$format" == tar || "$format" == zip || "$format" == pdk || "$format" == git-tar || ( "$format" == raw && "$module" == websocat && "$root" == - ) ) &&
            "$root" =~ ^[[:alnum:]_.-]+$ && ( "$glibc" == - || "$glibc" =~ ^[0-9]+\.[0-9]+$ ) &&
            "$size" =~ ^[1-9][0-9]*$ ]] || return 1
         entries="${entries:-20000}"; bytes="${bytes:-4294967296}"
@@ -217,6 +220,15 @@ dotfiles_artifact_status() {
     local module="$1" verify="${2:-0}" i suffix dst src
     dotfiles_artifact_paths_preflight "$module" 0
     dotfiles_artifact_active "$module" "$verify"
+    if [[ "$verify" == 1 ]]; then
+        case "$module" in
+            typst|tinymist|websocat)
+                dotfiles_artifact_contract "$module"
+                [[ -n "$ART_INSTALLED" && "$RECEIPT_VERSION" == "$ART_VERSION" ]] ||
+                    die "Falta $module en la versión C4 fijada."
+                ;;
+        esac
+    fi
     if [[ -n "$ART_INSTALLED" ]]; then
         dotfiles_artifact_contract "$module"
         if [[ "$verify" == 1 && "$RECEIPT_VERSION" == "$ART_VERSION" ]]; then
@@ -244,6 +256,7 @@ dotfiles_artifact_version() {
     local module="$1" binary="$2"
     case "$module" in
         nvim) "$binary" --version 2>/dev/null | sed -n '1s/^NVIM v//p' ;;
+        typst|tinymist|websocat) "$binary" --version 2>/dev/null | awk 'NR==1 {sub(/^v/, "", $2); print $2}' ;;
         kitty|treesitter-cli) "$binary" --version 2>/dev/null | awk 'NR==1 {print $2}' ;;
         vscode) "$binary" --version 2>/dev/null | sed -n '1p' ;;
         zen) "$binary" --version 2>/dev/null | awk 'NR==1 {sub(/b$/, "-b", $NF); print $NF}' ;;
@@ -421,8 +434,12 @@ dotfiles_artifact_install() (
                 printf '%s  %s\n' "$ART_SHA" "$archive" | sha256sum --check --status ||
                 die "Tamaño o SHA-256 incorrecto: $module; referencia anterior intacta."
             if [[ "$module" == vscode ]]; then policy=vscode; fi
-            python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$archive_format" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
-                die "Archivo de $module incompatible; referencia anterior intacta."
+            if [[ "$archive_format" == raw ]]; then
+                install -m 0755 -- "$archive" "$payload/$ART_EXEC" || die "No se pudo preparar $module."
+            else
+                python3 "$DOTFILES_ROOT/lib/archive.py" extract "$archive" "$payload" "$archive_format" "$ART_STRIP" "$ART_MAX_ENTRIES" "$ART_MAX_BYTES" "$policy" ||
+                    die "Archivo de $module incompatible; referencia anterior intacta."
+            fi
         fi
         dotfiles_artifact_payload_check "$module" "$payload" "$ART_VERSION" "$ART_ARCH"
         if [[ "$module" == kitty ]]; then

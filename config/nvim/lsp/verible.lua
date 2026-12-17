@@ -1,6 +1,11 @@
 local hdl = require("config.hdl.verilog")
+local diagnostics = require("config.hdl.verible_diagnostics")
 
 return {
+  handlers = {
+    ["textDocument/diagnostic"] = diagnostics.pull,
+    ["textDocument/publishDiagnostics"] = diagnostics.push,
+  },
   root_dir = function(bufnr, on_dir)
     local root = hdl.root(bufnr)
 

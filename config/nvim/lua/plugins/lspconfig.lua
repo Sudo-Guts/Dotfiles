@@ -1,7 +1,7 @@
 return {
     "neovim/nvim-lspconfig",
 
-    ft = { "c", "cpp", "objc", "objcpp", "cuda", "lua", "python", "verilog", "systemverilog", "vhdl" },
+    ft = { "c", "cpp", "objc", "objcpp", "cuda", "lua", "python", "verilog", "systemverilog", "vhdl", "typst" },
 
     dependencies = {
         "hrsh7th/cmp-nvim-lsp",

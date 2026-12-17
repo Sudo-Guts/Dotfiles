@@ -100,12 +100,14 @@ class InstallationTests(unittest.TestCase):
         (orfs / "active").symlink_to(existing)
         result, modules = self.install(repo)
         self.assertTrue({"cpp", "python", "hdl", "tmux", "btop", "fastfetch", "vscode", "zen",
-                         "oss-cad", "pdk-gf180", "pdk-sky130", "klayout-python", "physical-verification"}.issubset(modules))
+                         "typst", "tinymist", "websocat", "oss-cad", "pdk-gf180", "pdk-sky130", "klayout-python", "physical-verification"}.issubset(modules))
         self.assertFalse({"openroad", "vlsi-signoff", "orfs"}.intersection(modules))
         for text in ("[DIFERIDO] openroad:", "[PENDIENTE DE VALIDACION] vlsi-signoff:", "[EXPERIMENTAL] orfs:"):
             self.assertIn(text, result.stdout)
         self.assertFalse({"avr", "riscv", "docker", "apache", "ssh", "gnome"}.intersection(modules))
         self.assertEqual(modules[-1], "nvim-tools")
+        for tool in ("typst", "tinymist", "websocat"):
+            self.assertLess(modules.index(tool), modules.index("nvim-tools"))
         self.assertEqual(len(modules), len(set(modules)))
         _, modules = self.install(repo, "--with-avr", "--with-ssh", "--with-gnome")
         self.assertTrue({"avr", "ssh"}.issubset(modules))

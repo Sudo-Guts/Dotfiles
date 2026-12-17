@@ -1,3 +1,5 @@
+local prefix = require("config.nvim.gks").enabled and "dx" or "x"
+
 local icons = require("config.nvim.icons")
 
 return {
@@ -6,17 +8,17 @@ return {
   opts = {},
   keys = {
     {
-      "<leader>xx",
+      "<leader>" .. prefix .. "x",
       "<Cmd>Trouble diagnostics toggle<CR>",
       desc = icons.label("diagnostics", "Diagnósticos del proyecto"),
     },
     {
-      "<leader>xb",
+      "<leader>" .. prefix .. "b",
       "<Cmd>Trouble diagnostics toggle filter.buf=0<CR>",
       desc = icons.label("diagnostics", "Diagnósticos del buffer"),
     },
-    { "<leader>xq", "<Cmd>Trouble qflist toggle<CR>", desc = icons.label("log", "Quickfix") },
-    { "<leader>xl", "<Cmd>Trouble loclist toggle<CR>", desc = icons.label("log", "Lista local") },
+    { "<leader>" .. prefix .. "q", "<Cmd>Trouble qflist toggle<CR>", desc = icons.label("log", "Quickfix") },
+    { "<leader>" .. prefix .. "l", "<Cmd>Trouble loclist toggle<CR>", desc = icons.label("log", "Lista local") },
     {
       "<leader>cs",
       "<Cmd>Trouble symbols toggle focus=false<CR>",

@@ -1,3 +1,5 @@
+local prefix = require("config.nvim.gks").enabled and "gh" or "h"
+
 return {
   "lewis6991/gitsigns.nvim",
   event = { "BufReadPre", "BufNewFile" },
@@ -22,16 +24,16 @@ return {
           gs.nav_hunk("prev")
         end
       end, "Cambio anterior")
-      map("<leader>hs", gs.stage_hunk, "Stage hunk")
-      map("<leader>hr", gs.reset_hunk, "Restaurar hunk")
-      map("<leader>hp", gs.preview_hunk, "Ver hunk")
-      map("<leader>hb", gs.blame_line, "Autor de línea")
-      map("<leader>hB", gs.toggle_current_line_blame, "Alternar blame")
-      map("<leader>hd", gs.diffthis, "Diff del archivo")
-      map("<leader>hs", function()
+      map("<leader>" .. prefix .. "s", gs.stage_hunk, "Stage hunk")
+      map("<leader>" .. prefix .. "r", gs.reset_hunk, "Restaurar hunk")
+      map("<leader>" .. prefix .. "p", gs.preview_hunk, "Ver hunk")
+      map("<leader>" .. prefix .. "b", gs.blame_line, "Autor de línea")
+      map("<leader>" .. prefix .. "B", gs.toggle_current_line_blame, "Alternar blame")
+      map("<leader>" .. prefix .. "d", gs.diffthis, "Diff del archivo")
+      map("<leader>" .. prefix .. "s", function()
         gs.stage_hunk({ vim.fn.line("."), vim.fn.line("v") })
       end, "Stage selección", "x")
-      map("<leader>hr", function()
+      map("<leader>" .. prefix .. "r", function()
         gs.reset_hunk({ vim.fn.line("."), vim.fn.line("v") })
       end, "Restaurar selección", "x")
     end,

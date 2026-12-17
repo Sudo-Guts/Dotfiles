@@ -3,6 +3,7 @@ local root = assert(vim.env.DOTFILES_TEST_ROOT)
 local temporary = vim.fn.tempname()
 local failures = {}
 local checks = dofile(root .. "/setup/nvim-doctor.lua")
+local n1 = dofile(root .. "/tests/nvim-n1.lua")
 vim.fn.mkdir(temporary .. "/.git", "p")
 vim.fn.mkdir(temporary .. "/RTL", "p")
 vim.fn.mkdir(temporary .. "/SIM", "p")
@@ -60,6 +61,8 @@ test("Versiones fijadas y carga por lenguaje", function()
     checks.check()
     assert(package.loaded["config.hdl.verilog"] == nil, "HDL se cargó antes de abrir su lenguaje")
     assert(package.loaded["config.hdl.vhdl"] == nil, "VHDL se cargó antes de abrir su lenguaje")
+    n1.deferred()
+    assert(not package.loaded["typst-preview"], "Typst se cargó antes de abrir un documento")
     local plugins = vim.tbl_keys(require("lazy.core.config").plugins)
     require("lazy").load({ plugins = plugins })
     vim.wait(200)
@@ -229,6 +232,11 @@ if debug_mode == "1" or debug_mode == "c" or debug_mode == "python" then
         end)
     end
 end
+
+n1.run(test, fixture, attached)
+dofile(root .. "/tests/nvim-typst.lua").run(test, fixture, attached)
+dofile(root .. "/tests/nvim-verible.lua").run(test, temporary, attached)
+dofile(root .. "/tests/nvim-n3.lua").run(test, fixture)
 
 pcall(function()
     require("dap").terminate()

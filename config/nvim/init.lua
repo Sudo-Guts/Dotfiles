@@ -11,6 +11,8 @@ for _, name in ipairs({ "options", "autocmds", "keymaps", "lazy" }) do
         require("config.nvim." .. name)
     end)
 end
+vim.filetype.add({ extension = { vh = "verilog" } })
+
 local configured = {}
 vim.api.nvim_create_autocmd("FileType", {
     group = vim.api.nvim_create_augroup("GutsHdlSetup", { clear = true }),

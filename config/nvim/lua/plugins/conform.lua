@@ -2,11 +2,12 @@ local icons = require("config.nvim.icons")
 local manual_hdl = { verilog = true, systemverilog = true }
 
 local function available(buf)
-    for _, formatter in ipairs(require("conform").list_formatters(buf)) do
-        if formatter.available and formatter.name ~= "guts_case_breaks" then
-            require("config.nvim.health").issues["format:" .. vim.bo[buf].filetype] = nil
-            return true
-        end
+    local formatters, use_lsp = require("conform").list_formatters_to_run(buf)
+    if use_lsp or vim.iter(formatters):any(function(formatter)
+        return formatter.name ~= "guts_case_breaks"
+    end) then
+        require("config.nvim.health").issues["format:" .. vim.bo[buf].filetype] = nil
+        return true
     end
     require("config.nvim.health").report("format:" .. vim.bo[buf].filetype, "No hay un formateador disponible para " .. vim.bo[buf].filetype .. "; se conserva el texto. :ConformInfo muestra el estado.")
     return false
@@ -37,7 +38,7 @@ return {
             "<leader>cf",
             function()
                 if available(0) then
-                    require("conform").format({ async = true, lsp_format = "never" })
+                    require("conform").format({ async = true })
                 end
             end,
             mode = { "n", "x" },
@@ -53,6 +54,7 @@ return {
             verilog = { "verible" },
             systemverilog = { "verible" },
             vhdl = { "vsg" },
+            typst = { lsp_format = "prefer" },
             sh = { "shfmt" },
             bash = { "shfmt" },
         },
@@ -140,7 +142,7 @@ return {
             if not available(buf) then
                 return
             end
-            return { timeout_ms = 2000, lsp_format = "never" }
+            return { timeout_ms = 2000 }
         end,
     },
     config = function(_, opts)

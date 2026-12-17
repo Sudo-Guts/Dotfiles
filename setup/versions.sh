@@ -66,6 +66,11 @@ VSCODE_VERSION="1.148.0"
 ZEN_VERSION="1.24.3-b" # etiqueta upstream 1.24.3b
 FASTFETCH_VERSION="2.72.0"
 
+# N4: Typst, Tinymist con Typstyle integrado y transporte de la vista previa.
+TYPST_VERSION="0.15.1"
+TINYMIST_VERSION="0.15.14"
+WEBSOCAT_VERSION="1.14.2"
+
 # V1-V3: un unico bundle para herramientas EDA aisladas.
 OSS_CAD_VERSION="2026.11.29"
 

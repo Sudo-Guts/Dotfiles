@@ -17,6 +17,14 @@ function M.setup()
     if vim.bo.filetype == "verilog" or vim.bo.filetype == "systemverilog" then
         hdl_snippets()
     end
+    ls.add_snippets("typst", {
+      s("tyeq", { t({ "$", "  " }), i(1, "x = y"), t({ "", "$" }), i(0) }),
+      s("tytable", {
+        t({ "#table(", "  columns: " }), i(1, "2"),
+        t({ ",", "  " }), i(2, "[Celda], [Celda]"), t({ ",", ")" }), i(0),
+      }),
+      s("tycode", { t("```"), i(1, "verilog"), t({ "", "" }), i(2), t({ "", "```" }), i(0) }),
+    })
     ls.add_snippets("c", {
         s("mainbare", {
             t({ "#include <stdint.h>", "", "int main(void) {", "    " }),

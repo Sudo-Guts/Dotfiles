@@ -9,6 +9,7 @@ M.servers = {
     vhdl_ls = "vhdl_ls",
     pyright = "pyright-langserver",
     ruff = "ruff",
+    tinymist = vim.fn.expand("~/.local/bin/tinymist"),
 }
 
 local filetypes = {
@@ -18,6 +19,7 @@ local filetypes = {
     vhdl_ls = { "vhdl" },
     pyright = { "python" },
     ruff = { "python" },
+    tinymist = { "typst" },
 }
 local configured = {}
 

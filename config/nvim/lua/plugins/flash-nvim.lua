@@ -1,3 +1,5 @@
+local gks = require("config.nvim.gks").enabled
+
 local icons = require("config.nvim.icons")
 
 return {
@@ -5,7 +7,7 @@ return {
   opts = {},
   keys = {
     {
-      "<leader>j",
+      gks and "<leader>fj" or "<leader>j",
       function()
         require("flash").jump()
       end,
@@ -13,7 +15,7 @@ return {
       desc = icons.label("jump", "Saltar con Flash"),
     },
     {
-      "<leader>J",
+      gks and "<leader>fJ" or "<leader>J",
       function()
         require("flash").treesitter()
       end,

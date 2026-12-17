@@ -36,6 +36,10 @@ protección de enlaces y respaldos sin mover las responsabilidades anteriores.
 
 ## Inventario de módulos
 
+Typst se instala con Core mediante los módulos `typst`, `tinymist` y `websocat`.
+`nvim-tools` restaura el plugin de vista previa y el parser fijados.
+[Guía de Typst](../docs/NEOVIM-N4.md)
+
 El manifiesto único de módulos es `setup/modules.conf`. Cada línea declara
 nombre, selección (`core`, `optional`, `gnome` reservado para Desktop,
 `deferred` para capacidades Core temporalmente diferidas y `experimental`

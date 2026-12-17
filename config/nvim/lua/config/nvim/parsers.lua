@@ -1,5 +1,5 @@
 local M = {
-    required = { "c", "cpp", "lua", "bash", "systemverilog", "vhdl", "python" },
+    required = { "c", "cpp", "lua", "bash", "systemverilog", "vhdl", "python", "typst" },
     optional = { "luadoc", "markdown", "markdown_inline", "json", "yaml", "git_config", "git_rebase", "gitcommit", "gitignore", "diff", "make", "cmake", "vim", "vimdoc", "query" },
 }
 

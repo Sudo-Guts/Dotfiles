@@ -20,10 +20,14 @@ end
 
 function M.plugins()
     local lock = M.locked()
-    for name, plugin in pairs(require("lazy.core.config").plugins) do
+    local plugins = require("lazy.core.config").plugins
+    for name, plugin in pairs(plugins) do
         assert(plugin._.installed and not vim.uv.fs_stat(plugin.dir .. ".cloning"), "Instalación incompleta de " .. name .. "; ejecuta dotfiles install")
         local result = vim.system({ "git", "-C", plugin.dir, "rev-parse", "HEAD" }, { text = true }):wait()
         assert(result.code == 0 and vim.trim(result.stdout or "") == lock[name].commit, "Restauración incompleta de " .. name .. "; ejecuta dotfiles install")
+    end
+    for name in pairs(lock) do
+        assert(plugins[name], "Revisión sin especificación: " .. name)
     end
 end
 
