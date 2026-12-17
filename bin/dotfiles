@@ -21,7 +21,7 @@ Uso: dotfiles <comando> [opciones]
              Convierte huellas C3/C4 demostradas; no instala Core.
   eda <herramienta> [args]   Ejecuta EDA en el proveedor aislado.
   doctor    Comprueba enlaces y herramientas instaladas.
-  check     Comprueba sintaxis y ShellCheck; --nvim añade plugins y parsers.
+  check     Valida sintaxis; --nvim exige una comprobación Lua con Neovim.
 
 Opciones de install, update y plan:
   --with-riscv     Toolchain bare-metal, GDB multiarch y QEMU.

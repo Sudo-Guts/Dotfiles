@@ -26,6 +26,8 @@ dotfiles_update_validate() (
     mapfile -d '' -t scripts < <(find "$work/bin" "$work/lib" "$work/setup" -type f \( -name '*.sh' -o -name dotfiles \) -print0)
     for file in "${scripts[@]}"; do bash -n "$file" || die "Sintaxis invalida en revision candidata: ${file#"$work/"}"; done
     source "$work/lib/common.sh"
+    # Lo consume la función importada de validación o estado.
+    # shellcheck disable=SC2034
     DOTFILES_VALIDATE_LIVE_ROOT="$live"
     source "$work/lib/state.sh"
     source "$work/lib/modules.sh"
@@ -82,6 +84,8 @@ dotfiles_update_sync() {
         log "Avance registrado: $revision; anterior=$head; candidato=$target."
     fi
     dotfiles_modules_request "${requested_modules[@]}"
+    # Lo consume la función importada de validación o estado.
+    # shellcheck disable=SC2034
     DOTFILES_PENDING_COMMIT="$target"
     dotfiles_state_write
     git -C "$DOTFILES_ROOT" merge --ff-only "$target"
