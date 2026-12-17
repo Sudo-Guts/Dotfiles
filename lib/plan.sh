@@ -465,7 +465,7 @@ dotfiles_plan() {
         dotfiles_plan_note BLOQUEO "${message:-Contrato VLSI invalido.}"
     fi
     dotfiles_plan_note INFO "Opcionales solicitados: ${*:-ninguno}"
-    dotfiles_plan_note INFO "GNOME: capacidad grafica independiente de Core; perfil grafico no implementado. No se comprueba la sesion ni sus herramientas."
+    dotfiles_plan_note INFO "GNOME: perfil independiente de Core. El plan cubre solo Core y sus modulos opcionales."
     if dotfiles_plan_validate dotfiles_state_load; then
         dotfiles_state_load
         state_ok=1

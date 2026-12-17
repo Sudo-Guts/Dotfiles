@@ -94,7 +94,7 @@ fi
 log "Commit aplicado: ${DOTFILES_APPLIED_COMMIT:-ninguno}"
 log "Módulos seleccionados: ${DOTFILES_SELECTED_MODULES[*]}"
 if (( DOTFILES_WITH_STM32 )); then log "STM32: selección conservada para su rama independiente."; fi
-log "GNOME: capacidad gráfica independiente de Core; perfil gráfico no implementado."
+log "GNOME: perfil independiente de Core. Compruébalo con bin/dotfiles-desktop verify."
 log "$(dotfiles_state_gnome_summary)"
 if dotfiles_module_enabled zsh && command -v zsh >/dev/null; then
     if ! (dotfiles_zsh_preflight 1); then pending "Revisiones Zsh incompletas o incompatibles."; fi

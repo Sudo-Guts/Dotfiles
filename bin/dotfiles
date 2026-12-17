@@ -35,8 +35,7 @@ actualiza índices ni consulta el remoto. Los candidatos son locales.
 La instalación base incluye C/C++, Python, HDL, OSS CAD Suite, ambos PDK
 y verificadores físicos. OpenROAD/OpenSTA y signoff físicos quedan diferidos;
 ORFS es experimental. Los gates físicos siguen activos.
-GNOME es independiente de Core; el perfil gráfico todavía no está implementado.
-La personalización gráfica se gestionará mediante una operación explícita.
+GNOME es independiente de Core. Usa bin/dotfiles-desktop para gestionar el perfil gráfico.
 Serie se instala por defecto para explorar el grafo Git con glpick.
 VS Code, Btop y Zen son componentes obligatorios de Core.
 Los destinos sustituidos se conservan en <destino>.backup.XXXXXX/original.
@@ -118,7 +117,7 @@ case "$command_name" in
 esac
 
 if (( gnome_alias )); then
-    log "Aviso: --with-gnome es un alias histórico sin efecto. El perfil gráfico todavía no está implementado; se gestionará mediante una operación explícita e independiente de Core."
+    log "Aviso: --with-gnome es un alias histórico sin efecto. Gestiona el perfil gráfico por separado con bin/dotfiles-desktop."
 fi
 
 if [[ "$command_name" == plan ]]; then
