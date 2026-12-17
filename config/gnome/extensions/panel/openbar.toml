@@ -1,0 +1,57 @@
+["org.gnome.shell.extensions.openbar"]
+bartype = "'Floating'"
+position = "'Top'"
+height = "34.0" # 36 px exteriores con dos bordes de 1 px
+margin = "8.0"
+set-bottom-margin = "false"
+bradius = "12.0"
+bordertype = "'solid'"
+bwidth = "1.0"
+bgcolor = "['0.06666667', '0.06666667', '0.10588236']" # #11111b
+bcolor = "['0.27058824', '0.27843138', '0.35294118']" # #45475a
+fgcolor = "['0.80392157', '0.83921569', '0.95686275']" # #cdd6f4
+hcolor = "['0.27058824', '0.27843138', '0.35294118']"
+accent-color = "['0.79607844', '0.65098040', '0.96862746']" # #cba6f7
+bgalpha = "1.0"
+balpha = "1.0"
+fgalpha = "1.0"
+boxalpha = "0.0"
+gradient = "false"
+shadow = "false"
+neon = "false"
+candybar = "false"
+wmaxbar = "false"
+set-overview = "true"
+fitts-widgets = "false"
+
+# Alcance limitado al panel. El calendario y Ajustes rápidos conservan su estilo.
+menustyle = "false"
+set-notifications = "false"
+set-notif-position = "false"
+apply-menu-shell = "false"
+apply-accent-shell = "false"
+apply-all-shell = "false"
+apply-menu-notif = "false"
+dashdock-style = "'Default'"
+apply-gtk = "false"
+apply-flatpak = "false"
+set-yarutheme = "false"
+font = "''"
+autotheme-font = "false"
+
+bgpalette = "false"
+autotheme-refresh = "false"
+autotheme-dark = "'Select Theme'"
+autotheme-light = "'Select Theme'"
+auto-bgalpha = "false"
+autofg-bar = "false"
+autohg-bar = "false"
+
+width-top = "true"
+width-bottom = "true"
+width-left = "true"
+width-right = "true"
+radius-topleft = "true"
+radius-topright = "true"
+radius-bottomleft = "true"
+radius-bottomright = "true"

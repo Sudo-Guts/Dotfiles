@@ -1,0 +1,37 @@
+[[extension]]
+uuid = "space-bar@luchrioh"
+name = "Space Bar"
+version = 34
+source = "https://extensions.gnome.org/review/download/65181.shell-extension.zip"
+shell-versions = ["46", "47", "48", "49"]
+sha256 = "6ade875e4423903e73d006139b28af9e98d85e64e7eb9272d98e640390ee60f1"
+
+[[extension]]
+uuid = "Vitals@CoreCoding.com"
+name = "Vitals"
+version = 86
+source = "https://extensions.gnome.org/review/download/76696.shell-extension.zip"
+shell-versions = ["45", "46", "47", "48", "49", "50", "51"]
+sha256 = "0c7df95d7ad2ab509d9bd892622e8df501f9f719cc079af28b29c936d1d8b97a"
+
+[[extension]]
+scope = "panel"
+uuid = "openbar@neuromorph"
+name = "Open Bar"
+version = 49
+source = "https://extensions.gnome.org/review/download/65598.shell-extension.zip"
+shell-versions = ["45", "46", "47", "48", "49"]
+sha256 = "dc2ea39777a7335b87972ecb0bfe839f655df030ed64c0cf430409b5cb392f32"
+patch = "openbar-49.patch"
+patch-sha256 = "92fdcc5005f4f0bbd9095f81dba7404e8f1428f0448d663bc30da5b413729e4c"
+
+[[extension]]
+scope = "tiling"
+uuid = "forge@jmmaranan.com"
+name = "Forge"
+version = 89
+source = "https://extensions.gnome.org/review/download/67175.shell-extension.zip"
+shell-versions = ["45", "46", "47", "48", "49"]
+sha256 = "04d19cb1cb5684b81eb9cc84be62e18cfcb14ea311c3c4e19930746b5cddfb4e"
+patch = "forge-89.patch"
+patch-sha256 = "04a7cd3a01c754b8916b7e0c07561c1cb1324ba3d7151cfeecbd892c12970214"

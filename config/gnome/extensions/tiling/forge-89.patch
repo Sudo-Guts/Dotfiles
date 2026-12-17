@@ -1,0 +1,141 @@
+--- a/stylesheet.css
++++ b/stylesheet.css
+@@ -1,7 +1,7 @@
+ .tiled {
+-  color: rgba(236, 94, 94, 1);
++  color: #cba6f7;
+   opacity: 1;
+-  border-width: 3px;
++  border-width: 2px;
+ }
+ 
+ .split {
+@@ -11,26 +11,26 @@
+ }
+ 
+ .stacked {
+-  color: rgba(247, 162, 43, 1);
++  color: #cba6f7;
+   opacity: 1;
+-  border-width: 3px;
++  border-width: 2px;
+ }
+ 
+ .tabbed {
+-  color: rgba(17, 199, 224, 1);
++  color: #cba6f7;
+   opacity: 1;
+-  border-width: 3px;
++  border-width: 2px;
+ }
+ 
+ .floated {
+-  color: rgba(180, 167, 214, 1);
+-  border-width: 3px;
++  color: #cba6f7;
++  border-width: 2px;
+   opacity: 1;
+ }
+ 
+ .window-tiled-border {
+-  border-width: 3px;
+-  border-color: rgba(236, 94, 94, 1);
++  border-width: 2px;
++  border-color: #cba6f7;
+   border-style: solid;
+   border-radius: 14px;
+ }
+@@ -55,15 +55,15 @@
+ }
+ 
+ .window-stacked-border {
+-  border-width: 3px;
+-  border-color: rgba(247, 162, 43, 1);
++  border-width: 2px;
++  border-color: #cba6f7;
+   border-style: solid;
+   border-radius: 14px;
+ }
+ 
+ .window-tabbed-border {
+-  border-width: 3px;
+-  border-color: rgba(17, 199, 224, 1);
++  border-width: 2px;
++  border-color: #cba6f7;
+   border-style: solid;
+   border-radius: 14px;
+ }
+@@ -101,8 +101,8 @@
+ }
+ 
+ .window-floated-border {
+-  border-width: 3px;
+-  border-color: rgba(180, 167, 214, 1);
++  border-width: 2px;
++  border-color: #cba6f7;
+   border-style: solid;
+   border-radius: 14px;
+ }
+--- a/extension.js
++++ b/extension.js
+@@ -17,6 +17,7 @@
+  */
+ 
+ // Gnome imports
++import St from "gi://St";
+ import * as Main from "resource:///org/gnome/shell/ui/main.js";
+ import { Extension, gettext as _ } from "resource:///org/gnome/shell/extensions/extension.js";
+ 
+@@ -65,7 +66,11 @@
+     this.keybindings?.disable();
+     this.keybindings = null;
+     this.extWm = null;
+-    this.themeWm = null;
++    const stylesheet = this.theme?.stylesheet;
++    if (stylesheet) {
++      St.ThemeContext.get_for_stage(global.stage).get_theme().unload_stylesheet(stylesheet);
++    }
++    this.theme = null;
+     this.configMgr = null;
+     this.settings = null;
+     this.kbdSettings = null;
+--- a/lib/extension/window.js
++++ b/lib/extension/window.js
+@@ -104,7 +104,8 @@
+ 
+     for (let override of overrides) {
+       // if the window is already floating
+-      if (override.wmClass === wmClass && override.mode === "float" && !override.wmTitle) return;
++      if (override.wmClass === wmClass && override.mode === "float" && !override.wmTitle &&
++          (!override.wmId || (withWmId && override.wmId === wmId))) return;
+     }
+     overrides.push({
+       wmClass: wmClass,
+@@ -115,6 +116,7 @@
+     // Save the updated overrides back to the ConfigManager
+     currentProps.overrides = overrides;
+     this.ext.configMgr.windowProps = currentProps;
++    this.windowProps = currentProps;
+   }
+ 
+   removeFloatOverride(metaWindow, withWmId) {
+@@ -135,6 +137,7 @@
+     // Save the updated overrides back to the ConfigManager
+     currentProps.overrides = overrides;
+     this.ext.configMgr.windowProps = currentProps;
++    this.windowProps = currentProps;
+   }
+ 
+   toggleFloatingMode(action, metaWindow) {
+@@ -1406,9 +1409,9 @@
+    */
+   trackWindow(_display, metaWindow) {
+     let autoSplit = this.ext.settings.get_boolean("auto-split-enabled");
+-    if (autoSplit && this.focusMetaWindow) {
++    if (autoSplit && this.focusMetaWindow && !this.isFloatingExempt(metaWindow)) {
+       let currentFocusNode = this.tree.findNode(this.focusMetaWindow);
+-      if (currentFocusNode) {
++      if (currentFocusNode?.rect && !currentFocusNode.isFloat()) {
+         let currentParentFocusNode = currentFocusNode.parentNode;
+         let layout = currentParentFocusNode.layout;
+         if (layout === LAYOUT_TYPES.HSPLIT || layout === LAYOUT_TYPES.VSPLIT) {

@@ -172,10 +172,137 @@ autoriza cambios graficos ni se actualiza al detectar una sesion. Los atajos
 existentes, incluido el antiguo atajo de Kitty, se dejan intactos. No se
 requiere migrar el formato de estado por C2.
 
-El perfil grafico todavia no esta implementado. El instalador interno
-`setup/modules/gnome.sh` queda suspendido y rechaza incluso su invocacion
-directa. La futura personalizacion se aplicara mediante una operacion
-explicita, fuera de Core. No se habilita un comando desktop en esta fase.
+El instalador interno `setup/modules/gnome.sh` sigue suspendido.
+El perfil B3.1 se gestiona con `bin/dotfiles-desktop`, desde el clon, en una
+sesión Ubuntu GNOME Shell 46 con Ubuntu Dock. Usa los esquemas GSettings
+para validar los valores y dconf para aplicarlos. Tiling Assistant aporta
+los márgenes cuando su esquema contiene las claves correspondientes.
+
+```bash
+~/.dotfiles/bin/dotfiles-desktop apply
+~/.dotfiles/bin/dotfiles-desktop verify
+~/.dotfiles/bin/dotfiles-desktop revert
+```
+
+Los módulos de `config/gnome/` definen el dock, los espacios de trabajo,
+el panel y el tiling. `verify` solo lee los valores efectivos. Antes de
+escribir, `apply` respalda las claves que requieren cambios en
+`${XDG_STATE_HOME:-$HOME/.local/state}/guts-desktop/gnome/active.json`.
+Una segunda aplicación conserva ese respaldo. `revert` restablece los
+valores anteriores o vuelve al valor heredado donde no había un ajuste
+explícito. Si alguna clave respaldada cambió después, la reversión indica
+el conflicto y conserva el respaldo. Una reversión exitosa archiva el
+respaldo en el mismo directorio.
+
+Prueba de integración con una base dconf y un bus D-Bus temporales:
+`bash ~/.dotfiles/tests/gnome-desktop.sh`.
+
+#### Extensiones del perfil Desktop (B3.2)
+
+```bash
+~/.dotfiles/bin/dotfiles-desktop apply extensions
+~/.dotfiles/bin/dotfiles-desktop verify extensions
+~/.dotfiles/bin/dotfiles-desktop revert extensions
+```
+
+B3.2 usa el perfil B3.1 aplicado y una sesión GNOME Shell 46 sobre Wayland.
+El manifiesto `config/gnome/extensions/manifest.toml` fija los ZIP oficiales,
+sus versiones, compatibilidad y SHA-256. La instalación verifica el ZIP y
+sus metadatos, compila los esquemas incluidos e instala las dos extensiones
+en `${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions`.
+Los ajustes de cada extensión están en `config/gnome/extensions/settings/`.
+
+En la primera instalación, el código de salida `2` indica que GNOME Shell
+aún debe descubrir los archivos en un nuevo inicio de sesión. Después,
+`verify extensions` comprueba archivos, ajustes, versión, estado activo y
+errores por extensión. Space Bar muestra los nombres de B3.1 y conserva el
+indicador nativo. B3.2 se detiene si detecta una instalación previa o claves
+`move-to-workspace-1…10` personalizadas que Space Bar 34 restablecería.
+El sensor de temperatura configurado corresponde a `coretemp` (paquete 0).
+
+La reversión restaura los ajustes de ambas extensiones y retira solo las
+instalaciones registradas por B3.2. Conserva las demás entradas de las listas
+de extensiones y archiva el respaldo de B3.2 junto al de B3.1. La prueba
+`bash ~/.dotfiles/tests/gnome-desktop-extensions.sh` descarga los ZIP y usa
+un GNOME Shell Wayland aislado, con pantalla virtual y dconf temporal.
+
+#### Panel flotante (B3.3)
+
+```bash
+~/.dotfiles/bin/dotfiles-desktop apply panel
+~/.dotfiles/bin/dotfiles-desktop verify panel
+~/.dotfiles/bin/dotfiles-desktop revert panel
+```
+
+B3.3 requiere B3.1 aplicado y Space Bar y Vitals activos. El manifiesto
+fija el ZIP oficial de Open Bar 49 y el SHA-256 del parche local. La
+instalación verifica ambos archivos antes de adaptar el ZIP extraído.
+El parche iguala los márgenes laterales al superior, aplica el acento
+visual a Space Bar y mantiene la tipografía heredada. Con el perfil
+`openbar.toml`, Open Bar tampoco escribe archivos GTK ni usa los colores
+del fondo de pantalla. El respaldo de B3.3 queda en `panel-active`.
+
+La primera instalación devuelve `2` hasta que GNOME descubre la extensión
+en un nuevo inicio de sesión. La reversión retira Open Bar y recupera sus
+ajustes mediante el respaldo de B3.3. La prueba
+`bash ~/.dotfiles/tests/gnome-desktop-panel.sh` usa un compositor Wayland
+aislado para verificar el panel, el área de trabajo y la reversión.
+
+#### Tiling híbrido (B4.1)
+
+```bash
+~/.dotfiles/bin/dotfiles-desktop apply tiling
+~/.dotfiles/bin/dotfiles-desktop verify tiling
+~/.dotfiles/bin/dotfiles-desktop revert tiling
+```
+
+B4.1 usa Forge 89 con B3.1–B3.3. Verifica el ZIP antes de aplicar el
+parche local y registra los dos hashes en el manifiesto. El parche configura
+el borde, descarga su CSS al revertir y sincroniza las reglas de flotación
+que aplica Forge al alternar una ventana. También evita que un
+transitorio o una ventana aún sin geometría dispare una división.
+El perfil activa el tiling en los cuatro espacios y usa los 8 px de
+margen que resultan de aplicar 4 px al monitor y 4 px a cada ventana.
+Forge mantiene flotantes los diálogos, transitorios y ventanas
+auxiliares que excluye de su árbol.
+
+Los atajos provisionales son `Super+Alt+H/J/K/L` para enfocar,
+`Super+Alt+F` para alternar una ventana y `Super+Alt+Ctrl+H/J/K/L`
+para ampliar por borde. Con `Mayús`, el redimensionamiento se invierte.
+Las demás combinaciones de Forge se dejan vacías hasta B4.2.
+La auditoría cubre las asignaciones de GNOME, Mutter y Ubuntu Dock
+y los atajos personalizados registrados por GNOME.
+
+La instalación desactiva Ubuntu Tiling Assistant y conserva el estado
+previo en `tiling-active`. La primera carga requiere un nuevo inicio de
+sesión. `revert tiling` retira Forge, archiva su configuración de usuario
+y devuelve Ubuntu Tiling Assistant a su estado anterior. Si hay un perfil
+Forge previo en `$XDG_CONFIG_HOME/forge`, se conserva y se detiene la
+instalación. La prueba `bash ~/.dotfiles/tests/gnome-desktop-tiling.sh`
+usa un GNOME Wayland aislado y GTKWave. KLayout se comprueba sobre
+XWayland en una sesión Wayland normal, con sus servicios de X11 activos.
+
+#### Dock flotante (B3.4)
+
+```bash
+~/.dotfiles/bin/dotfiles-desktop apply dock
+~/.dotfiles/bin/dotfiles-desktop verify dock
+~/.dotfiles/bin/dotfiles-desktop revert dock
+```
+
+Open Bar carga la hoja de estilos del dock centrado, con iconos de 40 px,
+8 px de margen inferior y esquinas de 12 px. Ubuntu Dock aparece al
+mantener el puntero en el borde inferior y se oculta al retirarlo.
+El dock oculto libera el área de trabajo y queda oculto en pantalla
+completa. Las preferencias y la hoja de estilos tienen respaldo propio.
+
+#### Atajos GUTS (B4.2)
+
+El [estándar de atajos](docs/KEYBINDINGS.md) explica la semántica, las
+asignaciones y la reversión del perfil `keybindings`. Los dos perfiles
+tienen respaldos independientes. El test `tests/gnome-desktop-gks.sh`
+usa GNOME Wayland aislado para medir el dock y comprobar la reversión.
+`tests/gks-apps.sh` revisa los atajos de las aplicaciones.
 
 Kitty se instala desde el archivo oficial fijado por SHA-256, no mediante
 un script remoto. Su lanzador gestionado respeta XDG_DATA_HOME y usa los

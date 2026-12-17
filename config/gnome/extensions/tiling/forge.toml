@@ -1,0 +1,18 @@
+["org.gnome.shell.extensions.forge"]
+primary-layout-mode = "'tiling'"
+tiling-mode-enabled = "true"
+workspace-skip-tile = "''"
+auto-split-enabled = "true"
+# Forge aplica 4 px al área del monitor y 4 px al borde de cada ventana.
+window-gap-size = "4"
+window-gap-size-increment = "1"
+window-gap-hidden-on-single = "false"
+focus-border-toggle = "true"
+split-border-toggle = "false"
+focus-border-size = "2"
+focus-border-color = "'rgba(203, 166, 247, 1)'"
+# Se instala el CSS ya preparado. Evita que Forge 89 ejecute su migración.
+css-last-update = "37"
+float-always-on-top-enabled = "false"
+focus-on-hover-enabled = "false"
+move-pointer-focus-enabled = "false"

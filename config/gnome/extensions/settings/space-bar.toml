@@ -1,0 +1,26 @@
+["org.gnome.shell.extensions.space-bar.behavior"]
+position = "'left'"
+indicator-style = "'workspaces-bar'"
+system-workspace-indicator = "true"
+show-empty-workspaces = "true"
+always-show-numbers = "false"
+enable-custom-label = "false"
+smart-workspace-names = "false"
+scroll-wheel = "'disabled'"
+
+["org.gnome.shell.extensions.space-bar.appearance"]
+active-workspace-font-weight = "'700'"
+active-workspace-background-color = "'rgba(255,255,255,0.3)'"
+
+["org.gnome.shell.extensions.space-bar.shortcuts"]
+enable-activate-workspace-shortcuts = "false"
+enable-move-to-workspace-shortcuts = "false"
+move-workspace-left = "[]"
+move-workspace-right = "[]"
+activate-previous-key = "[]"
+activate-empty-key = "[]"
+open-menu = "[]"
+
+# Space Bar escribe esta versión al habilitarse. Se respalda como parte del perfil.
+["org.gnome.shell.extensions.space-bar.state"]
+version = "34"

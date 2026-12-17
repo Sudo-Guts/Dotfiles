@@ -1,0 +1,7 @@
+# Este módulo se omite si no están disponibles las claves de Ubuntu Tiling Assistant.
+["org.gnome.shell.extensions.tiling-assistant"]
+window-gap = "8"
+screen-top-gap = "8"
+screen-right-gap = "8"
+screen-bottom-gap = "8"
+screen-left-gap = "8"

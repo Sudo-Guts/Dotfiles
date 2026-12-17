@@ -1,0 +1,83 @@
+--- a/extension.js
++++ b/extension.js
+@@ -1013,12 +1013,16 @@
+     }
+ 
+     onModeChange() {
++        if (!this._settings.get_boolean('bgpalette'))
++            return;
+         this.gtkCSS = true;
+         StyleSheets.saveGtkCss(this, 'enable');
+         AutoThemes.onModeChange(this);
+     }
+ 
+     updateBguri(obj, signal) {
++        if (!this._settings.get_boolean('bgpalette'))
++            return;
+         // console.log('update bguri called for signal ', signal);
+         // If the function is triggered multiple times in succession, ignore till timeout
+         if(this.updatingBguri) {
+--- a/stylesheets.js
++++ b/stylesheets.js
+@@ -938,6 +938,8 @@
+     // console.log('saveGtkCss called with ImportExport false, Pause false');
+ 
+     const applyGtk = obar._settings.get_boolean('apply-gtk');
++    if (!applyGtk)
++        return;
+     const configDir = GLib.get_user_config_dir();
+     const gtk3Dir = Gio.File.new_for_path(`${configDir}/gtk-3.0`);
+     const gtk4Dir = Gio.File.new_for_path(`${configDir}/gtk-4.0`);
+@@ -1547,8 +1549,8 @@
+     let autothemeApplied = obar._settings.get_boolean('autotheme-font');
+     if(autothemeApplied && font_weight < 500)
+         font_weight = 500;
+-    fontStyle +=
+-    `   font-weight: ${font_weight}; `;
++    if (font !== '' || autothemeApplied)
++        fontStyle += `   font-weight: ${font_weight}; `;
+ 
+     panelLabelStyle =
+     ` ${fontStyle} `;
+@@ -1701,16 +1703,16 @@
+     	if(setBottomMargin) {
+             if(position == 'Top') {
+                 panelStyle +=
+-    		    ` margin: ${margin}px ${3*margin}px ${bottomMargin}px ${3*margin}px; `;
++    		    ` margin: ${margin}px ${margin}px ${bottomMargin}px ${margin}px; `;
+             }
+             else {
+                 panelStyle +=
+-    		    ` margin: ${bottomMargin}px ${3*margin}px ${margin}px ${3*margin}px; `;
++    		    ` margin: ${bottomMargin}px ${margin}px ${margin}px ${margin}px; `;
+             }
+ 
+     	} else {
+ 	        panelStyle +=
+-	        ` margin: ${margin}px ${3*margin}px; `;
++	        ` margin: ${margin}px ${margin}px; `;
+     	}
+     }
+     if(bartype == 'Islands' || bartype == 'Trilands') {
+@@ -1986,8 +1988,21 @@
+     */
+     `;
+ 
++    // Space Bar applies its own stylesheet. Scope this accent to the Open Bar panel.
++    const workspaceAccent = obar._settings.get_strv('accent-color')
++        .map(channel => Math.round(Number(channel) * 255)).join(', ');
++
+     // Panel and buttons styles
+     stylesheet += `
++        #panel${openbarClass} .space-bar-workspace-label {
++            color: rgba(${fgred}, ${fggreen}, ${fgblue}, ${fgalpha});
++        }
++
++        #panel${openbarClass} .space-bar-workspace-label.active {
++            background-color: rgb(${workspaceAccent});
++            color: rgb(${bgred}, ${bggreen}, ${bgblue});
++        }
++
+ 
+         #panelBox${openbarClass} {
+            background-color: rgba(${boxred},${boxgreen},${boxblue},${boxalpha}) !important;

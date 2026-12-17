@@ -1,0 +1,17 @@
+["org.gnome.desktop.wm.keybindings"]
+minimize = "['<Super><Alt>h']"
+# La tecla que el usuario llama Delete en esta Workstation emite BackSpace.
+close = "['<Alt>F4', '<Super>BackSpace']"
+toggle-maximized = "['<Alt>F10', '<Super>m']"
+toggle-fullscreen = "['<Super><Shift>m']"
+
+["org.gnome.mutter.wayland.keybindings"]
+restore-shortcuts = "['<Super><Alt>Escape']"
+
+["org.gnome.shell.keybindings"]
+toggle-overview = "['<Super>f']"
+toggle-message-tray = "['<Super>v']"
+
+["org.gnome.settings-daemon.plugins.media-keys"]
+screensaver = "['<Super>Escape']"
+home = "['<Super>e']"
