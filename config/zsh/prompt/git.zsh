@@ -1,13 +1,21 @@
-ZSH_THEME_GIT_PROMPT_PREFIX=" on %F{green}"
+
+# ============================================================
+# Git Prompt — Catppuccin Mocha
+# ============================================================
+
+ZSH_THEME_GIT_PROMPT_PREFIX=" on %F{#a6e3a1}"
 ZSH_THEME_GIT_PROMPT_SUFFIX="%f"
+
 ZSH_THEME_GIT_PROMPT_DIRTY=""
 ZSH_THEME_GIT_PROMPT_CLEAN=""
-ZSH_THEME_GIT_PROMPT_ADDED="%F{green} ✚%f"
-ZSH_THEME_GIT_PROMPT_MODIFIED="%F{blue} ✹%f"
-ZSH_THEME_GIT_PROMPT_DELETED="%F{red} ✖%f"
-ZSH_THEME_GIT_PROMPT_RENAMED="%F{magenta} ➜%f"
-ZSH_THEME_GIT_PROMPT_UNMERGED="%F{yellow} ═%f"
-ZSH_THEME_GIT_PROMPT_UNTRACKED="%F{cyan} ✭%f"
+
+ZSH_THEME_GIT_PROMPT_ADDED="%F{#a6e3a1} ✚%f"
+ZSH_THEME_GIT_PROMPT_MODIFIED="%F{#89b4fa} ✹%f"
+ZSH_THEME_GIT_PROMPT_DELETED="%F{#f38ba8} ✖%f"
+ZSH_THEME_GIT_PROMPT_RENAMED="%F{#f5c2e7} ➜%f"
+ZSH_THEME_GIT_PROMPT_UNMERGED="%F{#f9e2af} ═%f"
+ZSH_THEME_GIT_PROMPT_UNTRACKED="%F{#94e2d5} ✭%f"
+
 
 # ============================================================
 # Git Prompt
@@ -151,25 +159,25 @@ function dotfiles_git_refresh() {
     # Remote / Stash State
     # --------------------------------------------------------
 
-    (( ahead )) && flags+=" %F{green}⇡$ahead%f"
+    (( ahead )) && flags+=" %F{#a6e3a1}⇡$ahead%f"
 
-    (( behind )) && flags+=" %F{red}⇣$behind%f"
+    (( behind )) && flags+=" %F{#f38ba8}⇣$behind%f"
 
-    (( stashes )) && flags+=" %F{yellow}󰏗 $stashes%f"
+    (( stashes )) && flags+=" %F{#f9e2af}󰏗 $stashes%f"
 
 
     # --------------------------------------------------------
     # Final Git Prompt
     # --------------------------------------------------------
 
-    DF_GIT_PROMPT="%F{magenta}[%f \
-%F{cyan}%f\
+    DF_GIT_PROMPT="%F{#cba6f7}[%f \
+%F{#94e2d5}%f\
 ${ZSH_THEME_GIT_PROMPT_PREFIX}\
 $branch\
 ${ZSH_THEME_GIT_PROMPT_SUFFIX}\
 $flags \
-%F{magenta}]%f\
-%F{red}──╯%f"
+%F{#cba6f7}]%f\
+%F{#cba6f7}──╯%f"
 
     return 0
 }

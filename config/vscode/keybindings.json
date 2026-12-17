@@ -1,0 +1,72 @@
+[
+  {
+    "key": "ctrl+shift+f12 h",
+    "command": "workbench.action.focusLeftGroup",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 shift+h",
+    "command": "workbench.action.moveActiveEditorGroupLeft",
+    "when": "editorIsOpen && !terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 j",
+    "command": "workbench.action.focusBelowGroup",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 shift+j",
+    "command": "workbench.action.moveActiveEditorGroupDown",
+    "when": "editorIsOpen && !terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 k",
+    "command": "workbench.action.focusAboveGroup",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 shift+k",
+    "command": "workbench.action.moveActiveEditorGroupUp",
+    "when": "editorIsOpen && !terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 l",
+    "command": "workbench.action.focusRightGroup",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 shift+l",
+    "command": "workbench.action.moveActiveEditorGroupRight",
+    "when": "editorIsOpen && !terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 enter",
+    "command": "workbench.action.files.newUntitledFile",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 delete",
+    "command": "workbench.action.closeActiveEditor",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 x",
+    "command": "workbench.action.splitEditorRight",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 y",
+    "command": "workbench.action.splitEditorDown",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 ,",
+    "command": "workbench.action.previousEditorInGroup",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "ctrl+shift+f12 .",
+    "command": "workbench.action.nextEditorInGroup",
+    "when": "!terminalFocus"
+  }
+]

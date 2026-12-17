@@ -1,36 +1,244 @@
+
 {
+  // ==========================================================
+  // Visual Studio Code Configuration
+  // ==========================================================
+  //
+  // GUTS Dotfiles
+  // Theme: Catppuccin Mocha
+  //
+  // ==========================================================
+
+
+  // ==========================================================
+  // Theme
+  // ==========================================================
+
+  "workbench.colorTheme": "Catppuccin Mocha",
+  "workbench.iconTheme": "catppuccin-mocha",
+
+  "catppuccin.accentColor": "mauve",
+
+
+  // ==========================================================
+  // Font
+  // ==========================================================
+
   "editor.fontFamily": "'Iosevka Nerd Font', monospace",
-  "terminal.integrated.fontFamily": "Iosevka Nerd Font",
+  "editor.fontSize": 18,
+  "editor.fontLigatures": true,
+  "editor.fontWeight": "normal",
+  "editor.lineHeight": 0,
+  "editor.letterSpacing": 0,
+
+
+  // ==========================================================
+  // Editor
+  // ==========================================================
+
+  "editor.lineNumbers": "relative",
+  "editor.renderLineHighlight": "line",
+  "editor.minimap.enabled": false,
+  "editor.smoothScrolling": false,
+
+  "editor.padding.top": 8,
+  "editor.padding.bottom": 8,
+
+  "editor.stickyScroll.enabled": false,
+
+  "editor.guides.indentation": true,
+  "editor.guides.highlightActiveIndentation": true,
+
+  "editor.bracketPairColorization.enabled": true,
+
+  "editor.renderWhitespace": "selection",
+  "editor.renderControlCharacters": false,
+
+  "editor.scrollBeyondLastLine": false,
+
+
+  // ==========================================================
+  // Cursor
+  // ==========================================================
+
+  "editor.cursorStyle": "underline",
+  "editor.cursorBlinking": "solid",
+  "editor.cursorSmoothCaretAnimation": "off",
+
+
+  // ==========================================================
+  // Indentation
+  // ==========================================================
+
   "editor.tabSize": 2,
   "editor.insertSpaces": true,
   "editor.detectIndentation": true,
-  "[python]": { "editor.tabSize": 4 },
-  "[makefile]": { "editor.insertSpaces": false },
-  "[go]": { "editor.insertSpaces": false },
-  "workbench.colorTheme": "Dark Modern",
+
+  "[python]": {
+    "editor.tabSize": 4
+  },
+
+  "[makefile]": {
+    "editor.insertSpaces": false
+  },
+
+  "[go]": {
+    "editor.insertSpaces": false
+  },
+
+
+  // ==========================================================
+  // Workbench
+  // ==========================================================
+
+  "workbench.sideBar.location": "left",
+  "workbench.activityBar.location": "default",
+
+  "workbench.editor.showTabs": "multiple",
+  "workbench.editor.tabSizing": "shrink",
+
+  "workbench.editor.enablePreview": false,
+
+  "workbench.statusBar.visible": true,
+  "workbench.startupEditor": "none",
+
+  "breadcrumbs.enabled": true,
+
+
+  // ==========================================================
+  // Window
+  // ==========================================================
+
+  "window.titleBarStyle": "custom",
+  "window.menuBarVisibility": "toggle",
+  "window.commandCenter": true,
+
+  "window.zoomLevel": 0,
+
+
+  // ==========================================================
+  // Explorer
+  // ==========================================================
+
+  "explorer.compactFolders": false,
+
+  "workbench.tree.indent": 16,
+  "workbench.tree.renderIndentGuides": "always",
+
+
+  // ==========================================================
+  // Terminal
+  // ==========================================================
+
+  "terminal.integrated.defaultProfile.linux": "zsh",
+
+  "terminal.integrated.fontFamily": "Iosevka Nerd Font",
+  "terminal.integrated.fontSize": 18,
+  "terminal.integrated.fontWeight": "normal",
+
+  "terminal.integrated.cursorStyle": "underline",
+  "terminal.integrated.cursorStyleInactive": "underline",
+  "terminal.integrated.cursorBlinking": false,
+
+  "terminal.integrated.scrollback": 10000,
+
+  "terminal.integrated.smoothScrolling": false,
+  "terminal.integrated.minimumContrastRatio": 4.5,
+
+  "terminal.integrated.tabs.enabled": true,
+
+
+  // ==========================================================
+  // GUTS Mocha Colors
+  // ==========================================================
+
   "workbench.colorCustomizations": {
-    "editor.background": "#1e1e2e",
-    "editor.foreground": "#cdd6f4",
-    "sideBar.background": "#181825",
-    "sideBar.foreground": "#cdd6f4",
-    "activityBar.background": "#11111b",
-    "activityBar.foreground": "#cba6f7",
-    "statusBar.background": "#181825",
-    "statusBar.foreground": "#cdd6f4",
-    "editorCursor.foreground": "#f5e0dc",
-    "editor.selectionBackground": "#45475a",
-    "editorLineNumber.foreground": "#6c7086",
-    "editorLineNumber.activeForeground": "#cba6f7",
-    "terminal.background": "#1e1e2e",
-    "terminal.foreground": "#cdd6f4"
+    "[Catppuccin Mocha]": {
+      "editor.background": "#1e1e2e",
+      "editor.foreground": "#cdd6f4",
+
+      "editorCursor.foreground": "#f5e0dc",
+
+      "editorLineNumber.foreground": "#6c7086",
+      "editorLineNumber.activeForeground": "#cba6f7",
+
+      "editor.selectionBackground": "#45475a",
+      "editor.lineHighlightBackground": "#29293c",
+
+      "sideBar.background": "#181825",
+      "sideBar.foreground": "#cdd6f4",
+
+      "sideBarSectionHeader.background": "#181825",
+
+      "activityBar.background": "#11111b",
+      "activityBar.foreground": "#cba6f7",
+      "activityBar.inactiveForeground": "#7f849c",
+      "activityBar.activeBorder": "#cba6f7",
+
+      "titleBar.activeBackground": "#11111b",
+      "titleBar.activeForeground": "#cdd6f4",
+
+      "titleBar.inactiveBackground": "#181825",
+      "titleBar.inactiveForeground": "#7f849c",
+
+      "editorGroupHeader.tabsBackground": "#181825",
+
+      "tab.activeBackground": "#1e1e2e",
+      "tab.activeForeground": "#cba6f7",
+      "tab.activeBorderTop": "#cba6f7",
+
+      "tab.inactiveBackground": "#181825",
+      "tab.inactiveForeground": "#a6adc8",
+
+      "statusBar.background": "#11111b",
+      "statusBar.foreground": "#cdd6f4",
+
+      "statusBar.noFolderBackground": "#11111b",
+
+      "statusBarItem.remoteBackground": "#cba6f7",
+      "statusBarItem.remoteForeground": "#11111b",
+
+      "panel.background": "#1e1e2e",
+      "panel.border": "#313244",
+
+      "panelTitle.activeForeground": "#cba6f7",
+      "panelTitle.activeBorder": "#cba6f7",
+
+      "terminal.background": "#1e1e2e",
+      "terminal.foreground": "#cdd6f4",
+      "terminalCursor.foreground": "#f5e0dc",
+
+      "terminal.ansiBlack": "#45475a",
+      "terminal.ansiRed": "#f38ba8",
+      "terminal.ansiGreen": "#a6e3a1",
+      "terminal.ansiYellow": "#f9e2af",
+      "terminal.ansiBlue": "#89b4fa",
+      "terminal.ansiMagenta": "#f5c2e7",
+      "terminal.ansiCyan": "#94e2d5",
+      "terminal.ansiWhite": "#bac2de",
+
+      "terminal.ansiBrightBlack": "#585b70",
+      "terminal.ansiBrightRed": "#f38ba8",
+      "terminal.ansiBrightGreen": "#a6e3a1",
+      "terminal.ansiBrightYellow": "#f9e2af",
+      "terminal.ansiBrightBlue": "#89b4fa",
+      "terminal.ansiBrightMagenta": "#f5c2e7",
+      "terminal.ansiBrightCyan": "#94e2d5",
+      "terminal.ansiBrightWhite": "#a6adc8",
+
+      "focusBorder": "#cba6f7",
+      "selection.background": "#45475a"
+    }
   },
-  "editor.tokenColorCustomizations": {
-    "comments": "#6c7086",
-    "strings": "#a6e3a1",
-    "keywords": "#cba6f7",
-    "numbers": "#fab387",
-    "functions": "#89b4fa",
-    "types": "#f9e2af"
+
+
+  // ==========================================================
+  // Updates
+  // ==========================================================
+
+  "update.mode": "none",
+  "accessibility.signals.terminalBell": {
+    "sound": "off"
   },
-  "update.mode": "none"
+  "terminal.integrated.enableVisualBell": false
 }

@@ -3,6 +3,13 @@
 # ============================================================
 
 # ------------------------------------------------------------
+# Change Directory
+# ------------------------------------------------------------
+
+alias pj='cd ~/Projects'
+alias vlsi='cd ~/Projects/VLSI'
+
+# ------------------------------------------------------------
 # Configuration
 # ------------------------------------------------------------
 
@@ -10,6 +17,7 @@ alias Zsh='nvim ~/.zshrc'
 alias Kitty='nvim ~/.config/kitty/kitty.conf'
 alias Neovim='cd ~/.config/nvim'
 alias Dotfiles='cd "$DOTFILES"'
+alias Keys='nv $DOTFILES/config/zsh/aliases.zsh'
 
 # ------------------------------------------------------------
 # General

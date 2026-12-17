@@ -1,3 +1,4 @@
+
 # ============================================================
 # Oh My Zsh
 # ============================================================
@@ -35,6 +36,62 @@ do
 done
 
 unset plugin_dir builtin_plugin_dir
+
+
+# ============================================================
+# Autosuggestions — Catppuccin Mocha
+# ============================================================
+
+# Overlay 1: sugerencias del historial.
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=#7f849c"
+
+
+# ============================================================
+# Syntax Highlighting — Catppuccin Mocha
+# ============================================================
+
+typeset -gA ZSH_HIGHLIGHT_STYLES
+
+# Texto y errores.
+ZSH_HIGHLIGHT_STYLES[default]='fg=#cdd6f4'
+ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#f38ba8'
+
+# Comandos.
+ZSH_HIGHLIGHT_STYLES[command]='fg=#a6e3a1'
+ZSH_HIGHLIGHT_STYLES[builtin]='fg=#a6e3a1'
+ZSH_HIGHLIGHT_STYLES[function]='fg=#a6e3a1'
+ZSH_HIGHLIGHT_STYLES[alias]='fg=#a6e3a1'
+ZSH_HIGHLIGHT_STYLES[hashed-command]='fg=#a6e3a1'
+ZSH_HIGHLIGHT_STYLES[precommand]='fg=#a6e3a1'
+
+# Palabras reservadas.
+ZSH_HIGHLIGHT_STYLES[reserved-word]='fg=#cba6f7'
+
+# Directorios y rutas.
+ZSH_HIGHLIGHT_STYLES[path]='fg=#89b4fa,underline'
+ZSH_HIGHLIGHT_STYLES[path_prefix]='fg=#89b4fa'
+
+# Opciones de comandos.
+ZSH_HIGHLIGHT_STYLES[single-hyphen-option]='fg=#94e2d5'
+ZSH_HIGHLIGHT_STYLES[double-hyphen-option]='fg=#94e2d5'
+
+# Cadenas.
+ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#f9e2af'
+ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#f9e2af'
+ZSH_HIGHLIGHT_STYLES[dollar-quoted-argument]='fg=#f9e2af'
+
+# Variables y expansiones.
+ZSH_HIGHLIGHT_STYLES[assign]='fg=#fab387'
+ZSH_HIGHLIGHT_STYLES[dollar-double-quoted-argument]='fg=#fab387'
+ZSH_HIGHLIGHT_STYLES[history-expansion]='fg=#fab387'
+
+# Operadores y separadores.
+ZSH_HIGHLIGHT_STYLES[commandseparator]='fg=#cba6f7'
+ZSH_HIGHLIGHT_STYLES[redirection]='fg=#cba6f7'
+ZSH_HIGHLIGHT_STYLES[globbing]='fg=#f5c2e7'
+
+# Comentarios.
+ZSH_HIGHLIGHT_STYLES[comment]='fg=#7f849c'
 
 
 # ============================================================
@@ -90,7 +147,5 @@ for name in \
 do
     (( $+aliases[$name] )) && unalias "$name"
 done
-
-
 
 unset plugin name

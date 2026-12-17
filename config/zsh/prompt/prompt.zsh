@@ -1,9 +1,22 @@
+
 # ============================================================
-# Prompt
+# Prompt — Catppuccin Mocha
 # ============================================================
 
 function dotfiles_precmd() {
-    local tint="red"
+
+    # --------------------------------------------------------
+    # Color Palette
+    # --------------------------------------------------------
+
+    local mauve="#cba6f7"
+    local blue="#89b4fa"
+    local surface="#585b70"
+
+    # --------------------------------------------------------
+    # State
+    # --------------------------------------------------------
+
     local ghost="󱙜"
     local label="$PWD"
     local width="${COLUMNS:-80}"
@@ -13,7 +26,6 @@ function dotfiles_precmd() {
     # --------------------------------------------------------
 
     if [[ "$PWD" == "$HOME" ]]; then
-        tint="blue"
         ghost="󱙝"
         label="~"
 
@@ -59,9 +71,15 @@ function dotfiles_precmd() {
     # Prompt Composition
     # --------------------------------------------------------
 
-    DF_PROMPT_TOP="%B%F{$tint}╭──%f%b%F{magenta}[ $ghost ]%f%F{cyan}[ $label ]%f %F{$tint}${(l:$pad::-:)}%f %F{magenta}[ $user_label ]%f%F{$tint}──╮%f"
+    DF_PROMPT_TOP="%B%F{$mauve}╭──%f%b\
+%F{$mauve}[ $ghost ]%f\
+%F{$blue}[ $label ]%f \
+%F{$surface}${(l:$pad::-:)}%f \
+%F{$mauve}[ $user_label ]%f\
+%F{$mauve}──╮%f"
 
-    DF_PROMPT_BOTTOM="%B%F{$tint}╰──%f%b%F{magenta}➤  %f"
+    DF_PROMPT_BOTTOM="%B%F{$mauve}╰──%f%b\
+%F{$mauve}➤  %f"
 
 
     # --------------------------------------------------------
@@ -72,6 +90,7 @@ function dotfiles_precmd() {
 
     return 0
 }
+
 
 # ============================================================
 # Hooks
