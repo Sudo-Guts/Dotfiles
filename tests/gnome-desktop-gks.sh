@@ -97,6 +97,8 @@ apply_pending tiling
 stop_shell
 start_shell tiling
 wait_verify tiling
+wait_verify panel
+wait_verify extensions
 mkdir -p "$XDG_CONFIG_HOME/Code/User"
 gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'latam')]"
 snapshot > "$work/before.dconf"
