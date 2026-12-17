@@ -1,28 +1,28 @@
 # GUTS Keybindings Standard v0.1
 
-El estándar usa Super en GNOME, Ctrl+Mayús en Kitty, el prefijo Ctrl+B en
-Tmux y el Leader existente (Espacio) en Neovim. VS Code usa el acorde
+El estándar usa Super en GNOME, Ctrl+Mayús en Kitty y el Leader existente
+(Espacio) en Neovim. VS Code usa el acorde
 Ctrl+Mayús+F12. Los atajos de GNOME se comprobaron con la distribución
 Español (Latinoamérica), XKB `latam`. Las combinaciones numéricas usan la
 fila superior. H/J/K/L corresponden a izquierda, abajo, arriba y derecha.
 
-| Acción | GNOME y Forge | Kitty | Tmux (tras Ctrl+B) | Neovim (tras Leader) | VS Code (tras Ctrl+Mayús+F12) |
-| --- | --- | --- | --- | --- | --- |
-| Enfocar | Super+H/J/K/L | Ctrl+Mayús+H/J/K/L | h/j/k/l | h/j/k/l | h/j/k/l |
-| Mover | Super+Mayús+H/J/K/L | Ctrl+Mayús+Alt+H/J/K/L | H/J/K/L | H/J/K/L | Mayús+H/J/K/L |
-| Crear | Super+Enter, ventana Kitty | Ctrl+Mayús+Enter | Enter | Enter, vista del buffer | Enter, editor nuevo |
-| Cerrar | Super+Delete física | Ctrl+Mayús+Supr | Supr, con confirmación | Supr, con confirmación si hay cambios pendientes | Supr, con aviso del editor si hay cambios pendientes |
-| Dividir izquierda/derecha | Super+X | Ctrl+Mayús+X | x | x | x |
-| Dividir arriba/abajo | Super+Y | Ctrl+Mayús+Y | y | y | y |
-| Anterior/siguiente | Super+coma/punto, espacio | Ctrl+Mayús+coma/punto, pestaña | coma/punto, ventana | coma/punto, buffer | coma/punto, editor del grupo |
-| Selección directa | Super+1–4, espacio | Ctrl+Mayús+1–9, pestaña | 1–9, ventana | Nativo | Nativo |
-| Buscar | Super+F, escribir en la vista general | Ctrl+Mayús+F, luego `/` en el visor de scrollback | f, historial del panel | ff archivos, fg contenido, fb buffers, fh ayuda | Ctrl+F en editor y Ctrl+Mayús+F en proyecto, sin acorde |
-| Redimensionar | Super+Ctrl+H/J/K/L; añadir Mayús para reducir por borde | Ctrl+Mayús+R, interfaz Kitty | r, luego hjkl; Esc para salir | w r, luego hjkl; Esc para salir | Comandos nativos |
-| Maximizar/restaurar | Super+M | Nativo | z, ampliar panel | Nativo | Nativo |
+| Acción | GNOME y Forge | Kitty | Neovim (tras Leader) | VS Code (tras Ctrl+Mayús+F12) |
+| --- | --- | --- | --- | --- |
+| Enfocar | Super+H/J/K/L | Ctrl+Mayús+H/J/K/L | h/j/k/l | h/j/k/l |
+| Mover | Super+Mayús+H/J/K/L | Ctrl+Mayús+Alt+H/J/K/L | H/J/K/L | Mayús+H/J/K/L |
+| Crear | Super+Enter, ventana Kitty | Ctrl+Mayús+Enter | Enter, vista del buffer | Enter, editor nuevo |
+| Cerrar | Super+Delete física | Ctrl+Mayús+Supr | Supr, con confirmación si hay cambios pendientes | Supr, con aviso del editor si hay cambios pendientes |
+| Dividir izquierda/derecha | Super+X | Ctrl+Mayús+X | x | x |
+| Dividir arriba/abajo | Super+Y | Ctrl+Mayús+Y | y | y |
+| Anterior/siguiente | Super+coma/punto, espacio | Ctrl+Mayús+coma/punto, pestaña | coma/punto, buffer | coma/punto, editor del grupo |
+| Selección directa | Super+1–4, espacio | Ctrl+Mayús+1–9, pestaña | Nativo | Nativo |
+| Buscar | Super+F, escribir en la vista general | Ctrl+Mayús+F, luego `/` en el visor de scrollback | ff archivos, fg contenido, fb buffers, fh ayuda | Ctrl+F en editor y Ctrl+Mayús+F en proyecto, sin acorde |
+| Redimensionar | Super+Ctrl+H/J/K/L; añadir Mayús para reducir por borde | Ctrl+Mayús+R, interfaz Kitty | w r, luego hjkl; Esc para salir | Comandos nativos |
+| Maximizar/restaurar | Super+M | Nativo | Nativo | Nativo |
 
 En Forge, X fija la orientación izquierda/derecha y Y fija arriba/abajo
 para la siguiente ventana que se incorpore al contenedor enfocado.
-Kitty y Tmux abren un panel en esa dirección, mientras que Neovim y VS
+Kitty abre un panel en esa dirección, mientras que Neovim y VS
 Code abren otra vista del buffer o editor. El movimiento de una ventana
 o panel existente usa las combinaciones H/J/K/L de la fila Mover. Super+Mayús+F
 alterna flotante y mosaico. Para pantalla completa usa Super+Mayús+M.
@@ -62,11 +62,6 @@ los atajos nativos de mover ventanas al cargar.
   panel en orden lineal. Ctrl+Mayús+Alt+B y Ctrl+Mayús+B conservan el
   movimiento secuencial. Las divisiones y la navegación espacial usan
   la disposición `splits`.
-- Tmux conserva el selector de sesión en Ctrl+B, s. Ctrl+B seguido de
-  Ctrl+R recarga, R renombra la ventana, F busca ventanas, Alt+S renombra
-  la sesión y Alt+L vuelve a la ventana anterior. Ctrl+B seguido de X
-  también solicita confirmación para cerrar un panel. Se conservan las
-  entradas al modo de copia y sus comandos.
 - En documentos Typst, `Leader t p` alterna la vista previa en Zen,
   `Leader t b` compila el PDF y `Leader t s` detiene la vista previa.
   [Typst en Neovim](NEOVIM-N4.md)
@@ -95,7 +90,5 @@ la inclusión del módulo. Si ya hay un archivo de atajos de VS Code, la
 aplicación se detiene para conservarlo. La corrección de Space Bar se
 carga en el siguiente inicio de sesión, tanto al aplicar como al
 revertir. Kitty y Neovim vuelven a leer los módulos al abrirse y VS Code
-carga los atajos de usuario. Para recuperar las asignaciones originales
-de Tmux tras revertir, inicia un servidor nuevo cuando ya no necesites
-las sesiones abiertas. Un servidor existente conserva sus tablas en
-memoria.
+carga los atajos de usuario. Al aplicar un perfil antiguo, el enlace heredado
+del módulo retirado se elimina solo si coincide con su respaldo activo.

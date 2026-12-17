@@ -94,17 +94,6 @@ log "Módulos seleccionados: ${DOTFILES_SELECTED_MODULES[*]}"
 if (( DOTFILES_WITH_STM32 )); then log "STM32: selección conservada para su rama independiente."; fi
 log "GNOME: capacidad gráfica independiente de Core; perfil gráfico no implementado."
 log "$(dotfiles_state_gnome_summary)"
-if dotfiles_module_enabled avr; then
-    if command -v avr-gcc >/dev/null &&
-       ! printf '#include <avr/io.h>\n' | avr-gcc -mmcu=atmega328p -E -x c - >/dev/null 2>&1; then
-        pending "AVR-LibC incompleta: avr/io.h para ATmega328P no se pudo procesar."
-    fi
-fi
-if dotfiles_module_enabled docker; then
-    if command -v docker >/dev/null; then
-        docker compose version || pending "FALTA Docker Compose"
-    fi
-fi
 if dotfiles_module_enabled zsh && command -v zsh >/dev/null; then
     if ! (dotfiles_zsh_preflight 1); then pending "Revisiones Zsh incompletas o incompatibles."; fi
     while IFS= read -r -d '' file; do
@@ -140,7 +129,7 @@ if dotfiles_module_enabled treesitter-cli && command -v tree-sitter >/dev/null; 
     current="$(tree-sitter --version | awk '{print $2}')"
     binary_satisfies "$current" "$TREE_SITTER_MIN_VERSION" "$TREE_SITTER_VERSION" || pending "Tree-sitter $current no cumple la versión requerida."
 fi
-for module in vscode zen fastfetch; do
+for module in vscode zen; do
     if dotfiles_module_enabled "$module" && dotfiles_artifact_contract "$module" && command -v "$ART_CMD" >/dev/null; then
         current="$(dotfiles_artifact_version "$module" "$(type -P "$ART_CMD")" || true)"
         binary_satisfies "$current" "$ART_MIN" "$ART_VERSION" || pending "$module ${current:-desconocida} no cumple la version requerida."

@@ -99,7 +99,7 @@ class InstallationTests(unittest.TestCase):
         (existing / "keep").write_text("preserve")
         (orfs / "active").symlink_to(existing)
         result, modules = self.install(repo)
-        self.assertTrue({"cpp", "python", "hdl", "tmux", "btop", "fastfetch", "vscode", "zen",
+        self.assertTrue({"cpp", "python", "hdl", "btop", "vscode", "zen",
                          "typst", "tinymist", "websocat", "oss-cad", "pdk-gf180", "pdk-sky130", "klayout-python", "physical-verification"}.issubset(modules))
         self.assertFalse({"openroad", "vlsi-signoff", "orfs"}.intersection(modules))
         for text in ("[DIFERIDO] openroad:", "[PENDIENTE DE VALIDACION] vlsi-signoff:", "[EXPERIMENTAL] orfs:"):
@@ -109,13 +109,12 @@ class InstallationTests(unittest.TestCase):
         for tool in ("typst", "tinymist", "websocat"):
             self.assertLess(modules.index(tool), modules.index("nvim-tools"))
         self.assertEqual(len(modules), len(set(modules)))
-        _, modules = self.install(repo, "--with-avr", "--with-ssh", "--with-gnome")
-        self.assertTrue({"avr", "ssh"}.issubset(modules))
+        _, modules = self.install(repo, "--with-riscv", "--with-gnome")
+        self.assertIn("riscv", modules)
         self.assertNotIn("gnome", modules)
         _, repeated = self.install(repo)
         self.assertEqual(modules, repeated)
-        self.assertEqual(self.state()["avr"], "1")
-        self.assertEqual(self.state()["ssh"], "1")
+        self.assertEqual(self.state()["riscv"], "1")
         self.assertEqual(self.state()["pending_commit"], "")
         # C2: cambiar de sesion no cambia la seleccion ni el estado gnome.
         result, gnome = self.install(repo, "--with-gnome", XDG_CURRENT_DESKTOP="ubuntu:GNOME",
@@ -128,9 +127,9 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual((orfs / "active").readlink(), existing)
         self.assertEqual(set(orfs.iterdir()), {existing, orfs / "active"})
 
-    def test_all_optional_modules_selected_and_persisted(self):
+    def test_only_riscv_is_optional_and_persisted(self):
         repo = self.repository()
-        optional = ("avr", "riscv", "docker", "apache", "ssh")
+        optional = ("riscv",)
         _, modules = self.install(repo, *("--with-" + name for name in optional))
         self.assertTrue(set(optional).issubset(modules))
         self.assertNotIn("gnome", modules)
@@ -167,18 +166,18 @@ class InstallationTests(unittest.TestCase):
                     self.assertEqual(state["avr"], str(int(schema >= 3)))
                     self.assertEqual(state["apache"], str(int(schema >= 2)))
                     self.assertTrue({"kitty", "cpp", "python", "hdl", "nvim-tools", "riscv"}.issubset(modules))
-                    self.assertNotIn("gnome", modules)
+                    self.assertFalse({"gnome", "avr", "docker", "apache", "ssh"}.intersection(modules))
                     self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_interrupted_install_can_resume(self):
         repo = self.repository()
-        result, _ = self.install(repo, "--with-docker", TEST_FAIL_MODULE="hdl", check=False)
+        result, _ = self.install(repo, "--with-riscv", TEST_FAIL_MODULE="hdl", check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.state()["docker"], "1")
+        self.assertEqual(self.state()["riscv"], "1")
         self.assertTrue(self.state()["pending_commit"])
         self.assertEqual(self.state()["applied_commit"], "")
         _, modules = self.install(repo)
-        self.assertIn("docker", modules)
+        self.assertIn("riscv", modules)
         self.assertEqual(self.state()["pending_commit"], "")
         self.assertEqual(self.state()["applied_commit"], self.git(repo, "rev-parse", "HEAD").stdout.strip())
 
@@ -189,7 +188,7 @@ class InstallationTests(unittest.TestCase):
 
     def check_update_from_upstream(self):
         repo = self.repository()
-        self.install(repo, "--with-apache", "--with-riscv")
+        self.install(repo, "--with-riscv")
         previous = self.state()["applied_commit"]
         expected = self.advance_fixture_upstream(repo, "upstream")
         self.module_log.unlink()
@@ -198,7 +197,7 @@ class InstallationTests(unittest.TestCase):
         self.assertFalse({"openroad", "vlsi-signoff", "orfs"}.intersection(self.module_log.read_text().splitlines()))
         self.assertEqual(self.state()["applied_commit"], expected)
         self.assertEqual(self.state()["pending_commit"], "")
-        self.assertTrue({"apache", "riscv", "hdl", "python"}.issubset(self.module_log.read_text().splitlines()))
+        self.assertTrue({"riscv", "hdl", "python"}.issubset(self.module_log.read_text().splitlines()))
         record = self.revision_records()[-1]
         self.assertEqual((record["before"], record["previous"], record["after"], record["status"]),
                          (previous, previous, expected, "completed"))
@@ -281,7 +280,7 @@ class InstallationTests(unittest.TestCase):
 
     def test_update_journal_before_merge_and_incomplete_retry(self):
         repo = self.repository()
-        self.install(repo, "--with-avr")
+        self.install(repo, "--with-riscv")
         old = self.state()["applied_commit"]
         target = self.advance_fixture_upstream(repo, "next")
         # Comprobar el orden real: el sustituto de merge observa el journal
@@ -318,7 +317,7 @@ exec "{GIT}" "$@"
         self.install(repo)
         self.assertEqual(self.state()["applied_commit"], target)
         self.assertEqual(self.state()["pending_commit"], "")
-        self.assertEqual(self.state()["avr"], "1")
+        self.assertEqual(self.state()["riscv"], "1")
         self.assertEqual(self.revision_records()[0]["status"], "completed")
 
     def test_manifest_rejects_dependency_out_of_order(self):
@@ -352,7 +351,6 @@ case "${0##*/}" in
     tree-sitter) printf 'tree-sitter %s\\n' "$TREE_SITTER_VERSION" ;;
     code) printf '%s\\n' "$VSCODE_VERSION" ;;
     zen) printf 'Zen %s\\n' "${ZEN_VERSION/-b/b}" ;;
-    fastfetch) printf 'fastfetch %s\\n' "$FASTFETCH_VERSION" ;;
 esac
 ''')
         self.env["TEST_VERSIONS"] = str(repo / "setup/versions.sh")
@@ -364,6 +362,27 @@ esac
         lazy = Path(self.env["XDG_DATA_HOME"]) / "nvim/lazy/lazy.nvim/lua/lazy"
         lazy.mkdir(parents=True)
         (lazy / "init.lua").touch()
+        # Activadores y huellas reales sobre payloads simulados. El doctor
+        # verifica los recibos C4 de Typst que los instaladores falsos omiten.
+        self.shell('''
+source "$1/lib/common.sh"
+source "$1/lib/state.sh"
+source "$1/lib/links.sh"
+source "$1/lib/artifacts.sh"
+dotfiles_state_lock paths
+for module in typst tinymist websocat; do
+    dotfiles_artifact_catalog "$module" "$(uname -m)"
+    dotfiles_artifact_root "$module"
+    container="$ART_ROOT/$ART_VERSION-$ART_ARCH-$ART_SHA"
+    (umask 077
+     mkdir -p -- "$container/payload"
+     printf "#!/bin/sh\nexit 0\n" > "$container/payload/$ART_EXEC"
+     chmod +x -- "$container/payload/$ART_EXEC"
+     fingerprint="$(dotfiles_object_fingerprint "$container/payload")"
+     printf "%s|%s|%s|%s|%s\n" "$ART_VERSION" "$ART_ARCH" "$ART_SHA" "$ART_URL" "$fingerprint" > "$container/receipt")
+    dotfiles_artifact_activate "$module" "$container"
+done
+''', repo=repo)
         # C5: doctor exige repositorios con origen y pin exactos; se crean
         # repositorios locales de prueba, sin descargar Oh My Zsh.
         zsh_root = Path(self.env["HOME"]) / ".oh-my-zsh"
@@ -395,23 +414,23 @@ esac
         repo = self.repository(stubs=False)
         rows = self.prepare_doctor_fixture(repo)
         for row in rows:
-            if row[0] == "avr":
-                row[3] = "dotfiles-test-avr-absent"
+            if row[0] == "riscv":
+                row[3] = "dotfiles-test-riscv-absent"
         (repo / "setup/modules.conf").write_text("\n".join("|".join(row) for row in rows) + "\n")
         state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
-        state.parent.mkdir(parents=True)
+        state.parent.mkdir(parents=True, exist_ok=True)
         state.write_text("schema=4\napplied_commit=\npending_commit=\nriscv=0\ndocker=0\ngnome=0\napache=0\nssh=0\navr=0\nstm32=0\n")
         self.invoke(["bash", str(repo / "bin/dotfiles"), "link"])
         environment = dict(DOTFILES_DOCTOR_ALLOW_PENDING="1", TEST_VERSIONS=str(repo / "setup/versions.sh"))
         result = self.invoke(["bash", str(repo / "bin/doctor.sh")], **environment)
-        self.assertNotIn("dotfiles-test-avr-absent", result.stdout)
+        self.assertNotIn("dotfiles-test-riscv-absent", result.stdout)
         self.assertNotIn("OK docker:", result.stdout)
         self.assertIn("OK ghdl:", result.stdout)
         self.assertIn("OK python3:", result.stdout)
-        state.write_text(state.read_text().replace("avr=0", "avr=1"))
+        state.write_text(state.read_text().replace("riscv=0", "riscv=1"))
         result = self.invoke(["bash", str(repo / "bin/doctor.sh")], check=False, **environment)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("FALTA dotfiles-test-avr-absent", result.stdout)
+        self.assertIn("FALTA dotfiles-test-riscv-absent", result.stdout)
 
     def isolated_core_fixture(self):
         # CLI, manifiesto, bloqueo, estado, enlaces, Git y doctor reales.
@@ -436,7 +455,7 @@ esac
     def test_install_update_and_real_doctor_ignore_graphical_session(self):
         repo = self.isolated_core_fixture()
         state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
-        state.parent.mkdir(parents=True)
+        state.parent.mkdir(parents=True, exist_ok=True)
         preferences = Path(self.env["XDG_CONFIG_HOME"]) / "dconf/user"
         preferences.parent.mkdir(parents=True)
         preferences.write_bytes(b"atajos ajenos y guts-kitty personalizado\n")
@@ -467,7 +486,7 @@ esac
                                        WAYLAND_DISPLAY=wayland, DISPLAY=display, SSH_CONNECTION=ssh)
                     options = ("--with-gnome",) if historical == 0 else ()
                     result, modules = self.install(repo, *options, **environment)
-                    self.assertTrue(core.union({"riscv", "docker", "apache", "ssh", "avr"}).issubset(modules))
+                    self.assertTrue(core.union({"riscv"}).issubset(modules))
                     self.assertEqual(modules[-1], "nvim-tools")
                     self.assertNotIn("gnome", modules)
                     if options:
@@ -570,43 +589,6 @@ fi
                 inventory = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/mason.inventory.tsv"
                 self.assertTrue(inventory.read_text().startswith("# dotfiles-mason-inventory schema=1\n"))
                 self.assertEqual(inventory.stat().st_mode & 0o777, 0o600)
-
-    def test_docker_reuses_key_and_repository(self):
-        self.check_docker_repository("ID=ubuntu\nVERSION_ID=24.04\nVERSION_CODENAME=noble\n", "ubuntu", "noble")
-
-    def test_docker_preserves_ubuntu_codename_priority(self):
-        self.check_docker_repository("ID=ubuntu\nVERSION_ID=24.04\nVERSION_CODENAME=ignored\nUBUNTU_CODENAME=noble\n", "ubuntu", "noble")
-
-    def check_docker_repository(self, release_contents, distro, codename):
-        repo = self.repository(stubs=False)
-        apt_root = self.base / "apt"
-        (apt_root / "sources.list.d").mkdir(parents=True)
-        release = self.base / "os-release"
-        release.write_text(release_contents)
-        module = repo / "setup/modules/docker.sh"
-        module.write_text(module.read_text().replace("/etc/apt", str(apt_root)).replace("/run/systemd/system", str(self.base / "no-systemd")))
-        with (repo / "lib/common.sh").open("a") as file:
-            file.write('\n# Solo en la copia de prueba; todos los destinos están aislados.\nas_root() { "$@"; }\n')
-        self.executable("dpkg-query", "printf 'install ok installed\\n'\n")
-        self.executable("apt-get", 'printf "%s\\n" "$*" >> "$TEST_APT_LOG"\n')
-        self.executable("curl", 'printf "key\\n" > "${@: -1}"\nprintf "download\\n" >> "$TEST_CURL_LOG"\n')
-        self.executable("docker", "printf 'Docker test\\n'\n")
-        apt_log, curl_log = self.base / "apt.log", self.base / "curl.log"
-        environment = dict(TEST_APT_LOG=str(apt_log), TEST_CURL_LOG=str(curl_log), DOTFILES_APT_STAMP=str(self.base / "apt-refreshed"))
-        stamp = Path(environment["DOTFILES_APT_STAMP"])
-        stamp.write_text("indice anterior\n")
-        self.invoke(["bash", str(module)], **environment)
-        self.assertFalse(stamp.exists(), "Docker debe invalidar el indice al cambiar su repositorio")
-        source = apt_root / "sources.list.d/docker.sources"
-        initial = source.stat().st_mtime_ns
-        self.invoke(["bash", str(module)], **environment)
-        self.invoke(["bash", str(module)], DOTFILES_UPDATE="1", **environment)
-        self.assertEqual(curl_log.read_text().splitlines(), ["download"])
-        self.assertEqual(source.stat().st_mtime_ns, initial)
-        self.assertEqual(apt_log.read_text().splitlines().count("update"), 1)
-        self.assertIn(f"https://download.docker.com/linux/{distro}", source.read_text())
-        self.assertIn(f"Suites: {codename}\n", source.read_text())
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

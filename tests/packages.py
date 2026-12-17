@@ -274,28 +274,21 @@ exit "$result_code"'''
             self.assertIn("libasound2t64", result.stdout.splitlines())
         self.assertEqual(before, self.snapshot())
 
-    def test_noble_all_optional_packages_and_idempotence(self):
-        # APT simulado; el alta del repositorio Docker se prueba aparte.
-        names = ("avr", "riscv", "docker", "apache", "ssh")
-        for name in names:
-            self.success(self.call("apt_install_module", name))
+    def test_noble_riscv_packages_and_idempotence(self):
+        self.success(self.call("apt_install_module", "riscv"))
         expected = {
-            "gcc-avr", "binutils-avr", "avr-libc", "avrdude", "make",
             "gcc-riscv64-unknown-elf", "binutils-riscv64-unknown-elf",
-            "gdb-multiarch", "qemu-system-misc", "docker-ce", "docker-ce-cli",
-            "containerd.io", "docker-buildx-plugin", "docker-compose-plugin",
-            "apache2", "openssh-server",
+            "gdb-multiarch", "qemu-system-misc",
         }
         self.assertEqual(set(json.loads(self.database.read_text())), expected)
         first = self.apt()
-        for name in names:
-            self.success(self.call("apt_install_module", name))
+        self.success(self.call("apt_install_module", "riscv"))
         self.assertEqual(self.apt(), first)
 
     def test_package_requests_do_not_activate_optional_modules(self):
-        code = 'dotfiles_packages_install_module avr\n[[ "${DOTFILES_WITH_AVR:-0}" == 0 ]]'
+        code = 'dotfiles_packages_install_module riscv\n[[ "${DOTFILES_WITH_RISCV:-0}" == 0 ]]'
         self.success(self.shell(code))
-        self.assertIn("gcc-avr", self.apt()[-1])
+        self.assertIn("gcc-riscv64-unknown-elf", self.apt()[-1])
 
     def test_unknown_module_is_rejected_without_package_operations(self):
         for interface in ("apt_install_module", "dotfiles_packages_install_module"):

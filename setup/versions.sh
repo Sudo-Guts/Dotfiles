@@ -64,7 +64,6 @@ NERD_FONT_VERSION="${NERD_FONT_VERSION:-v3.4.0}"
 # D2: artefactos del entorno de desarrollo, versiones iniciales.
 VSCODE_VERSION="1.148.0"
 ZEN_VERSION="1.24.3-b" # etiqueta upstream 1.24.3b
-FASTFETCH_VERSION="2.72.0"
 
 # N4: Typst, Tinymist con Typstyle integrado y transporte de la vista previa.
 TYPST_VERSION="0.15.1"

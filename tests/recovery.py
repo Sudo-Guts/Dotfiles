@@ -121,7 +121,7 @@ class RecoveryTests(unittest.TestCase):
         settings.parent.mkdir(parents=True)
         settings.write_text('{"editor.tabSize": 8}\n')
         self.cli("link")
-        self.assertEqual(len(self.records("link")), 9)
+        self.assertEqual(len(self.records("link")), 7)
         self.assertEqual(self.index.stat().st_mode & 0o777, 0o700)
         for row in self.records("link"):
             self.assertEqual(row["status"], "applied")
@@ -131,7 +131,7 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(Path(row["backup"]).parent.stat().st_mode & 0o777, 0o700)
         self.readonly("link")
         self.assertIn("respaldo", self.readonly("backups", self.record("zshrc")["id"]).lower())
-        for object_name in ("zshrc", "nvim", "kitty", "dotfiles", "ruff", "tmux", "btop-theme", "fastfetch", "vscode-settings"):
+        for object_name in ("zshrc", "nvim", "kitty", "dotfiles", "ruff", "btop-theme", "vscode-settings"):
             row = self.record(object_name)
             self.readonly("restore", row["id"], "--dry-run")
             self.cli("restore", row["id"])
@@ -147,6 +147,41 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(outside.read_text(), "no tocar\n")
         self.assertFalse((self.home / "graphics-marker").exists())
         self.assertFalse((self.state / "install.state").exists())
+
+    def test_retire_legacy_links_preserves_original_and_foreign_files(self):
+        personal = self.config / "tmux/tmux.conf"
+        personal.parent.mkdir()
+        personal.write_text("configuración personal\n")
+        foreign = self.config / "fastfetch/config.jsonc"
+        foreign.parent.mkdir()
+        foreign.write_text("configuración ajena\n")
+        source = self.repo / "config/tmux/tmux.conf"
+        source.parent.mkdir(exist_ok=True)
+        source.write_text("configuración histórica\n")
+        self.invoke([BASH, "-c", '''
+source "$1/lib/common.sh"
+source "$1/lib/state.sh"
+source "$1/lib/links.sh"
+dotfiles_state_lock paths
+dotfiles_link_publish tmux "$2" "$3" file
+dotfiles_link_publish artifact-fastfetch-bin "$HOME/.local/opt/dotfiles-artifacts/fastfetch/active/payload/usr/bin/fastfetch" "$HOME/.local/bin/fastfetch" artifact
+''', "bash", str(self.repo), str(source), str(personal)])
+        source.unlink()
+        bin_link = self.home / ".local/bin/fastfetch"
+        self.assertTrue(personal.is_symlink() and bin_link.is_symlink())
+        backup = self.record("tmux")["backup"]
+        self.readonly("restore", self.record("tmux")["id"], "--dry-run")
+        self.cli("link")
+        self.assertEqual(personal.read_text(), "configuración personal\n")
+        self.assertFalse(personal.is_symlink())
+        self.assertFalse(bin_link.is_symlink())
+        self.assertEqual(foreign.read_text(), "configuración ajena\n")
+        self.assertEqual(self.record("tmux")["status"], "restored")
+        self.assertTrue((Path(backup).parent / "replaced").is_symlink())
+        self.assertEqual(self.record("artifact-fastfetch-bin")["status"], "restored")
+        before = self.snapshot()
+        self.cli("link")
+        self.assertEqual(self.snapshot(), before)
 
     def test_modified_destination_and_backup_are_not_overwritten(self):
         zsh = self.home / ".zshrc"

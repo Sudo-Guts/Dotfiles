@@ -37,8 +37,13 @@ help_text="$(bash "$cli" help)"
 [[ "$help_text" == *"GNOME es independiente de Core"* ]] || fail 'Falta documentar la separación de GNOME'
 [[ "$help_text" != *"configura Ctrl+T para Kitty de forma automática"* ]] || fail 'La ayuda anuncia la integración retirada'
 
-for option in --with-avr --with-riscv --with-docker --with-gnome --with-apache --with-ssh --change-shell --migrate-state; do
+for option in --with-riscv --with-gnome --change-shell --migrate-state; do
     [[ "$help_text" == *"$option"* ]] || fail "La ayuda no documenta $option"
+done
+
+for name in avr docker apache ssh tmux fastfetch; do
+    [[ "$help_text" != *"--with-$name"* ]] || fail "La ayuda anuncia el módulo retirado $name"
+    expect_rejection "Módulo retirado $name" install "--with-$name"
 done
 
 # El parser debe rechazar entradas inválidas sin iniciar instalaciones.

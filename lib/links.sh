@@ -147,6 +147,7 @@ dotfiles_links_preflight() {
     local i dst
     dotfiles_links_validate_paths
     dotfiles_backups_require_ready
+    dotfiles_retired_links 1 || die "No se pueden retirar los activadores históricos."
     for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
         dst="${DOTFILES_LINK_EFFECTIVE[i]}"
         dotfiles_path_owner "$dst"
@@ -214,6 +215,35 @@ dotfiles_move_object() {
     [[ "$(dotfiles_object_fingerprint_for "$to" "$expected")" == "$expected" ]]
 }
 
+# Destinos históricos admitidos solo para recuperación. No son activadores.
+dotfiles_retired_link_destinations() {
+    local config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    DOTFILES_RETIRED_NAMES=(tmux fastfetch artifact-fastfetch-bin artifact-fastfetch-active)
+    DOTFILES_RETIRED_DESTINATIONS=(
+        "$config/tmux/tmux.conf"
+        "$config/fastfetch/config.jsonc"
+        "$HOME/.local/bin/fastfetch"
+        "$DOTFILES_ARTIFACT_ROOT/fastfetch/active"
+    )
+}
+
+# Reusar el diario C3: el enlace anterior queda en replaced y, si hay
+# original, se devuelve a su sitio. Una ruta sin registro se deja intacta.
+dotfiles_retired_links() {
+    local dry="$1" i dst object
+    dotfiles_retired_link_destinations
+    for i in "${!DOTFILES_RETIRED_NAMES[@]}"; do
+        dst="$(realpath -ms -- "${DOTFILES_RETIRED_DESTINATIONS[i]}")" || die "Ruta histórica inválida."
+        object="${DOTFILES_RETIRED_NAMES[i]}"
+        while dotfiles_backup_find link "$dst"; do
+            [[ "${DOTFILES_BACKUP[object]}" == "$object" ]] ||
+                die "El registro histórico no corresponde a $dst."
+            dotfiles_link_restore "$DOTFILES_BACKUP_ID" "$dry" || return 1
+            if [[ "$dry" == 1 ]]; then break; fi
+        done
+    done
+}
+
 dotfiles_link_record_destination() {
     local id="$1" dst="$2" object="$3" found=0 i
     dotfiles_links_validate_paths 0
@@ -224,6 +254,16 @@ dotfiles_link_record_destination() {
         dotfiles_artifact_links_paths all
         for i in "${!DOTFILES_ARTIFACT_EFFECTIVE[@]}"; do
             if [[ "${DOTFILES_ARTIFACT_EFFECTIVE[i]}" == "$dst" && "${DOTFILES_ARTIFACT_NAMES[i]}" == "$object" ]]; then found=1; fi
+        done
+    fi
+    if (( ! found )); then
+        local retired
+        dotfiles_retired_link_destinations
+        for i in "${!DOTFILES_RETIRED_NAMES[@]}"; do
+            [[ "${DOTFILES_RETIRED_NAMES[i]}" == "$object" ]] || continue
+            retired="$(dotfiles_checked_destination "${DOTFILES_RETIRED_DESTINATIONS[i]}")" ||
+                die "Destino histórico incompatible."
+            if [[ "$retired" == "$dst" ]]; then found=1; fi
         done
     fi
     (( found )) || die "El destino del respaldo $id ya no pertenece al manifiesto efectivo."
@@ -328,6 +368,7 @@ dotfiles_link_publish() {
 dotfiles_links_apply() {
     local i src dst
     dotfiles_links_preflight
+    dotfiles_retired_links 0 || die "No se pudieron retirar los activadores históricos."
     for i in "${!DOTFILES_LINK_EFFECTIVE[@]}"; do
         dst="${DOTFILES_LINK_EFFECTIVE[i]}"
         src="$(dotfiles_link_source "${DOTFILES_LINK_SOURCES[i]}")"

@@ -423,10 +423,10 @@ exit 97
 
     def test_plan_noble_providers_and_selection_without_side_effects(self):
         repo = self.plan_fixture()
-        output = self.plan_run(repo, "--with-avr", "--with-ssh", "--with-gnome",
+        output = self.plan_run(repo, "--with-riscv", "--with-gnome",
                                "--change-shell", XDG_CURRENT_DESKTOP="ubuntu:GNOME")
         for value in ("ID=ubuntu", "Codename: noble", "Rama: dev", "Upstream local: dev",
-                      "Opcionales solicitados: avr ssh", "Selecciones persistentes: ninguna",
+                      "Opcionales solicitados: riscv", "Selecciones persistentes: ninguna",
                       "Paquete ghdl: no registrado como instalado/satisfecho; candidato local=4.1.0",
                       "proveedor nativo incompatible (0.9.5-6ubuntu2",
                       "proveedor nativo incompatible (0.32.2-1ubuntu0.4",
@@ -434,7 +434,7 @@ exit 97
                       "glibc detectada: 2.39", "Cambio de shell solicitado", "0 bloqueos."):
             self.assertIn(value, output)
         selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line)
-        for name in ("kitty", "cpp", "python", "hdl", "avr", "ssh", "nvim-tools"):
+        for name in ("kitty", "cpp", "python", "hdl", "riscv", "nvim-tools"):
             self.assertIn(name, selected.split())
         self.assertNotIn("gnome", selected.split())
         self.assertIn("--with-gnome es un alias histórico sin efecto", output)
@@ -524,18 +524,18 @@ exit 97
                 if schema >= 4:
                     text += "stm32=1\n"
                 state.write_text(text)
-                output = self.plan_run(repo, "--with-ssh")
+                output = self.plan_run(repo)
                 self.assertIn("Selecciones persistentes: riscv", output)
                 persistent = next(line for line in output.splitlines() if "Selecciones persistentes:" in line)
                 self.assertNotIn("gnome", persistent.split())
                 self.assertIn("Estado historico GNOME: gnome=1 (no autoriza cambios graficos)", output)
                 selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
                 self.assertIn("riscv", selected)
-                self.assertIn("ssh", selected)
+                self.assertNotIn("ssh", selected)
                 self.assertNotIn("gnome", selected)
                 self.assertNotIn("stm32", selected)
-                self.assertEqual("avr" in selected, schema >= 3)
-                self.assertEqual("apache" in selected, schema >= 2)
+                self.assertNotIn("avr", selected)
+                self.assertNotIn("apache", selected)
         state.write_text(text.replace("applied_commit=\n", "applied_commit=" + "a"*40 + "\n"))
         self.assertIn("falta historial Git", self.plan_run(repo, expected=1))
         self.assertIn("Migracion explicita prevista", self.plan_run(repo, "--migrate-state"))
@@ -637,17 +637,17 @@ exit 97
                 for label, desktop, session_type, wayland, display, ssh in sessions:
                     with self.subTest(gsettings=gsettings, historical=historical, session=label):
                         output = self.plan_run(
-                            repo, "--with-gnome", "--with-avr",
+                            repo, "--with-gnome", "--with-riscv",
                             XDG_CURRENT_DESKTOP=desktop, XDG_SESSION_TYPE=session_type,
                             WAYLAND_DISPLAY=wayland, DISPLAY=display, SSH_CONNECTION=ssh,
                             DBUS_SESSION_BUS_ADDRESS="", XDG_RUNTIME_DIR=str(self.base / "runtime"),
                         )
                         self.assertIn("0 bloqueos.", output)
-                        self.assertIn("Selecciones persistentes: riscv ssh stm32", output)
+                        self.assertIn("Selecciones persistentes: riscv", output)
                         self.assertIn(f"Estado historico GNOME: gnome={historical}", output)
                         self.assertIn("--with-gnome es un alias histórico sin efecto", output)
                         selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
-                        self.assertTrue({"kitty", "cpp", "python", "hdl", "nvim-tools", "avr", "riscv", "ssh"}.issubset(selected))
+                        self.assertTrue({"kitty", "cpp", "python", "hdl", "nvim-tools", "riscv"}.issubset(selected))
                         self.assertNotIn("gnome", selected)
                         self.assertNotIn("stm32", selected)
                         self.assertNotIn("Comando gsettings", output)

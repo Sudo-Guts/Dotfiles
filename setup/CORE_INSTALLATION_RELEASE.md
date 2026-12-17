@@ -1,5 +1,8 @@
 # Línea A — Core Installation Release
 
+> Registro histórico. La plataforma vigente y los pasos de instalación se
+> describen en [PLATFORM.md](PLATFORM.md).
+
 Base autorizada: 8c8f0dee648b545194a812630d9749e4d4a22d6e, rama dev.
 Plataforma principal: Ubuntu 24.04 LTS Noble x86_64. No se concede una
 certificación de instalación integral real ni de signoff físico.

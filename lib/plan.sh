@@ -107,7 +107,7 @@ dotfiles_provider_info() {
             DOTFILES_PROVIDER_TARGET="$SERIE_VERSION"
             DOTFILES_PROVIDER_MIN="$SERIE_MIN_VERSION"
             DOTFILES_PROVIDER_ASSET="https://github.com/lusingander/serie/releases/tag/$SERIE_VERSION; serie-${SERIE_VERSION#v}-$arch-unknown-linux-musl.tar.gz (SHA-256 fijado)" ;;
-        vscode|zen|fastfetch)
+        vscode|zen)
             dotfiles_artifact_contract "$module" || return 1
             DOTFILES_PROVIDER_COMMAND="$ART_CMD"
             DOTFILES_PROVIDER_MIN="$ART_MIN"
@@ -420,18 +420,13 @@ dotfiles_plan_packages() {
         fi
     fi
     dotfiles_plan_note AVISO "Bibliotecas dinamicas, runtimes y versiones de herramientas externas sin metadatos nativos requieren validacion funcional posterior."
-    for module in docker apache ssh; do
-        if dotfiles_module_enabled "$module"; then
-            dotfiles_plan_note AVISO "$module: el instalador existente puede modificar repositorios o servicios; acuerda su ejecucion con Workstation. Plan no los modifica."
-        fi
-    done
 }
 
 dotfiles_plan() {
     local migrate_state="$1" change_shell="$2"
     shift 2
-    local message module variable platform_ok=0 state_ok=0
-    local -a core=() historical=()
+    local message module persistent=ninguna platform_ok=0 state_ok=0
+    local -a core=()
     dotfiles_plan_reset 1
     DOTFILES_UPDATE=0
     log "Plan de install (solo lectura; no certifica instalacion funcional)"
@@ -470,11 +465,8 @@ dotfiles_plan() {
     if dotfiles_plan_validate dotfiles_state_load; then
         dotfiles_state_load
         state_ok=1
-        for module in riscv docker apache ssh avr stm32; do
-            variable="DOTFILES_WITH_${module^^}"
-            if [[ "${!variable}" == 1 ]]; then historical+=("$module"); fi
-        done
-        dotfiles_plan_note INFO "Selecciones persistentes: ${historical[*]:-ninguna}"
+        if (( DOTFILES_WITH_RISCV )); then persistent=riscv; fi
+        dotfiles_plan_note INFO "Selecciones persistentes: $persistent"
         dotfiles_plan_note INFO "$(dotfiles_state_gnome_summary)"
         dotfiles_plan_note INFO "Estado: $DOTFILES_STATE_FILE; aplicado=${DOTFILES_APPLIED_COMMIT:-ninguno}; pendiente=${DOTFILES_PENDING_COMMIT:-ninguno}"
         if [[ -n "$DOTFILES_PENDING_COMMIT" ]]; then

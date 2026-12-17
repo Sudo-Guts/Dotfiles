@@ -27,7 +27,6 @@ en `feature/stm32-dfu` (`abdc2ba`); esta fase no incorpora su código. El campo
 | `lib/common.sh` | Utilidades generales y wrappers historicos de paquetes |
 | `lib/packages.sh` | Fachada de paquetes y validacion del backend |
 | `lib/packages/apt.sh` | Consulta dpkg, instalacion APT y marcadores por ejecucion |
-| `lib/packages/pacman.sh` | Consulta dependencias locales e instala faltantes sin refrescar la BD |
 | `setup/` | Instaladores, versiones y preparación de Neovim |
 
 `tests/` contiene las comprobaciones auxiliares. Esta fase añade pruebas de
@@ -63,8 +62,8 @@ manifiesto y comparte la seleccion entre `plan`, el instalador y `doctor`.
 | Núcleo | `git`, `serie` | Git/GitHub CLI y grafo interactivo; Serie se instala desde su binario oficial con SHA-256 |
 | Núcleo | `zsh` | Zsh, fzf, Oh My Zsh y plugins obtenidos mediante Git |
 | Núcleo | `kitty`, `fonts` | Terminal e Iosevka Nerd Font; utilizan las dependencias de descarga de `base` |
-| Núcleo | `tmux`, `btop` | Paquetes nativos; configuración y tema Mocha |
-| Núcleo | `fastfetch`, `vscode`, `zen` | Artefactos fijados y activadores C4; Code y Zen requieren bibliotecas nativas |
+| Núcleo | `btop` | Paquetes nativos; configuración y tema Mocha |
+| Núcleo | `vscode`, `zen` | Artefactos fijados y activadores C4; Code y Zen requieren bibliotecas nativas |
 | Núcleo | `nvim` | Ejecutable local de Neovim con versión administrada |
 | Núcleo | `cpp` | Compiladores, construcción, índice con Bear, clangd, formato y GDB mediante APT |
 | Núcleo | `python` | Python/venv y Node/npm, requeridos para el entorno Python y Pyright |
@@ -77,11 +76,7 @@ manifiesto y comparte la seleccion entre `plan`, el instalador y `doctor`.
 | Núcleo | `treesitter-cli` | CLI de Tree-sitter; utiliza descarga y extracción preparadas por `base` |
 | Núcleo | `nvim-tools` | Restaura plugins, instala herramientas Mason y compila parsers después de preparar Neovim, C/C++, Python, HDL y Tree-sitter CLI |
 | Desktop (reservado) | `gnome` | Fuera de Core; dependencias declaradas Kitty/Python, perfil no implementado |
-| `--with-avr` | `avr` | GCC/Binutils AVR, AVR-LibC, AVRDUDE y Make |
 | `--with-riscv` | `riscv` | GCC/Binutils bare-metal, GDB multiarch y QEMU mediante APT |
-| `--with-docker` | `docker` | Docker Engine, Buildx y Compose desde el repositorio oficial |
-| `--with-apache` | `apache` | Servidor Apache mediante APT |
-| `--with-ssh` | `ssh` | Servidor OpenSSH mediante APT |
 
 `nvim-tools` obtiene la lista de herramientas de
 `config/nvim/lua/config/nvim/tools.lua`: Lua LS, StyLua, shfmt, Verible,
@@ -148,7 +143,7 @@ las simulaciones de instalación no equivalen a instalar todo el sistema.
 - [x] Seleccionar las herramientas Mason según el módulo al que pertenecen.
 - [x] Mantener el formato de estado 4 y la lectura de los formatos 1–4, incluida la selección STM32.
 - [x] Comprobar en `doctor` los componentes seleccionados; la integracion GNOME automatica de esta fase se retiro en C2.
-- [x] Evitar paquetes APT repetidos, restauraciones de plugins completos y descargas redundantes de la clave de Docker.
+- [x] Evitar paquetes APT repetidos y restauraciones redundantes de plugins.
 
 `install` conserva los paquetes disponibles. `update` reconcilia las versiones
 previstas para los componentes seleccionados, sin actualizar todo el sistema.
@@ -163,7 +158,7 @@ errores persistentes siguen impidiendo marcar la instalación como terminada.
 `tests/install.py` prueba diez casos con Git local y sustitutos aislados: núcleo,
 opciones persistentes, estados antiguos, recuperación, actualización por avance
 rápido, validación del manifiesto, selección de `doctor`, APT y preparación de
-Neovim/Docker. No usa red ni servicios reales. `tests/tools.lua` comprueba
+Neovim. No usa red ni servicios reales. `tests/tools.lua` comprueba
 selección, idempotencia y reconciliación de Mason con un registro simulado;
 `check` lo ejecuta cuando Neovim está disponible.
 

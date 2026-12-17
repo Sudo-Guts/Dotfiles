@@ -15,7 +15,6 @@ dotfiles_artifact_contract() {
         treesitter-cli) ART_VERSION="$TREE_SITTER_VERSION"; ART_MIN="$TREE_SITTER_MIN_VERSION"; ART_CMD=tree-sitter; ART_EXEC=tree-sitter ;;
         vscode) ART_VERSION="$VSCODE_VERSION"; ART_MIN="$VSCODE_VERSION"; ART_CMD=code; ART_EXEC=code ;;
         zen) ART_VERSION="$ZEN_VERSION"; ART_MIN="$ZEN_VERSION"; ART_CMD=zen; ART_EXEC=zen ;;
-        fastfetch) ART_VERSION="$FASTFETCH_VERSION"; ART_MIN="$FASTFETCH_VERSION"; ART_CMD=fastfetch; ART_EXEC=usr/bin/fastfetch ;;
         typst) ART_VERSION="$TYPST_VERSION"; ART_MIN="$TYPST_VERSION"; ART_CMD=typst; ART_EXEC=typst; ART_MANAGED_ONLY=1 ;;
         tinymist) ART_VERSION="$TINYMIST_VERSION"; ART_MIN="$TINYMIST_VERSION"; ART_CMD=tinymist; ART_EXEC=tinymist; ART_MANAGED_ONLY=1 ;;
         websocat) ART_VERSION="$WEBSOCAT_VERSION"; ART_MIN="$WEBSOCAT_VERSION"; ART_CMD=websocat; ART_EXEC=websocat; ART_MANAGED_ONLY=1 ;;
@@ -260,7 +259,6 @@ dotfiles_artifact_version() {
         kitty|treesitter-cli) "$binary" --version 2>/dev/null | awk 'NR==1 {print $2}' ;;
         vscode) "$binary" --version 2>/dev/null | sed -n '1p' ;;
         zen) "$binary" --version 2>/dev/null | awk 'NR==1 {sub(/b$/, "-b", $NF); print $NF}' ;;
-        fastfetch) "$binary" --version 2>/dev/null | awk 'NR==1 {print $2}' ;;
         serie) "$binary" --version 2>/dev/null | awk '$1=="serie" {print $2; exit}' ;;
         *) return 1 ;;
     esac

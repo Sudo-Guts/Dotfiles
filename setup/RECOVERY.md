@@ -222,3 +222,18 @@ sin el identificador volátil de dispositivo. Los hashes Git no cambian.
 Los registros v1 se leen con su algoritmo histórico; un cambio de
 dispositivo exige migración explícita con evidencia de cada objeto.
 Ver [Integridad A5.6](INTEGRITY_A56.md) para el procedimiento y límites.
+
+
+## Retirada de enlaces de módulos
+
+Al aplicar enlaces, el diario C3 verifica los destinos históricos de Tmux y
+Fastfetch y sus dos activadores C4. Restaura el original si lo había y guarda
+el enlace desplazado en `replaced`. Un registro alterado se trata como
+conflicto y se analiza con `dotfiles restore <id> --dry-run`. Un destino sin
+registro C3 queda fuera de la operación. Se conservan los recibos y payloads
+C4 archivados.
+
+Los esquemas 1–4 siguen siendo legibles. Los campos de módulos retirados se
+vuelven a escribir conservando sus valores históricos. Solo RISC-V se usa
+para seleccionar un módulo opcional. El perfil GNOME mantiene su respaldo y
+retira su enlace de Tmux al reaplicar `dotfiles-desktop apply keybindings`.

@@ -26,6 +26,8 @@ dotfiles_state_load() {
     DOTFILES_APPLIED_COMMIT=""
     DOTFILES_PENDING_COMMIT=""
     DOTFILES_WITH_RISCV=0
+    # Los campos retirados del esquema 1–4 solo se leen y reescriben
+    # para conservar el historial y la compatibilidad con otras revisiones.
     DOTFILES_WITH_DOCKER=0
     # Campo gnome de los esquemas 1-4: dato historico, nunca una seleccion
     # de Desktop. Conservar su valor al instalar, actualizar o migrar.

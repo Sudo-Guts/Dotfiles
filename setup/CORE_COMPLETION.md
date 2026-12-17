@@ -1,5 +1,8 @@
 # Línea A — preparación de Core (informe anterior a Installation Release)
 
+> Registro histórico. La plataforma vigente y los pasos de instalación se
+> describen en [PLATFORM.md](PLATFORM.md).
+
 La decisión posterior desacopla los gates físicos de la instalación general.
 Para instalar o migrar, seguir [Core Installation Release](CORE_INSTALLATION_RELEASE.md).
 Las evidencias y los bloqueos de operaciones físicas aquí registrados siguen vigentes.

@@ -193,7 +193,6 @@ def file_plan(scope):
     plans = [
         (space, original.replace(reset, b""), "file"),
         (app / "kitty.conf", str(repo / "config/kitty/keybindings.gks.conf"), "link"),
-        (app / "tmux.conf", str(repo / "config/tmux/keybindings.gks.conf"), "link"),
         (code, str(repo / "config/vscode/keybindings.json"), "link"),
     ]
     kitty_dir = Path(os.environ.get("KITTY_CONFIG_DIRECTORY", config / "kitty"))
@@ -232,10 +231,19 @@ def file_backups(plans):
     return rows
 
 
+def retired_app_link(row):
+    path = Path.home() / ".local/share/guts-desktop/gks/tmux.conf"
+    old_source = PROFILE.parent.parent / "config/tmux/keybindings.gks.conf"
+    return (row["path"] == str(path) and row["type"] == "link" and row["before"] is None
+            and row["original"] is None and row["after"] == str(old_source))
+
+
 def check_files(rows, restoring=False):
     for row in rows:
         path = Path(row["path"])
         current = file_state(path, row["type"])
+        if retired_app_link(row) and current in (None, row["after"]):
+            continue
         if current == row["after"] and (row["type"] != "link" or path.is_file()):
             continue
         if restoring and current == row["original"]:
@@ -356,5 +364,15 @@ def dispatch(scope, action):
         audit(recorded | values, source)
     if not verify(recorded, source) or not verify(values, source):
         return 1
+    if action == "apply" and scope == "keybindings":
+        for row in backup["files"]:
+            if retired_app_link(row):
+                path = Path(row["path"])
+                if file_state(path, "link") is not None:
+                    if (path.parent.resolve() != path.parent or path.lstat().st_uid != os.geteuid()
+                            or file_state(path, "link") != row["after"]):
+                        raise ValueError(f"No se puede demostrar la propiedad del enlace histórico: {path}.")
+                    path.unlink()
+                    print(f"Enlace histórico retirado: {path}.")
     print(f"{scope} verificado.")
     return 0

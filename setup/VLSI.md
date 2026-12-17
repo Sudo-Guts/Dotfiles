@@ -1,5 +1,8 @@
 # V0 — GUTS Dotfiles: Open Source Digital VLSI Development Environment
 
+> Registro histórico. La plataforma vigente y los pasos de instalación se
+> describen en [PLATFORM.md](PLATFORM.md).
+
 **Consulta:** 29 de noviembre de 2026. **Estado:** investigación y validación preliminar, no instalador. Noble 24.04.5 LTS x86_64 es la referencia. Debian 12/13 y Arch son objetivos de compatibilidad, no certificaciones. Docker sigue opcional. Ninguna versión actual del editor se cambia.
 
 ## 1. Arquitectura objetivo (no implementada)

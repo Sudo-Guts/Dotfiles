@@ -105,9 +105,25 @@ snapshot > "$work/before.dconf"
 sha256sum "$state/active.json" "$state/extensions-active/receipt.json" "$state/panel-active/receipt.json" "$state/tiling-active/receipt.json" > "$work/base.sha256"
 "$desktop" apply dock
 "$desktop" apply keybindings
+# Simular la fila de un perfil aplicado antes de retirar el complemento.
+python3 - "$state/keybindings-active.json" "$repo" <<'PYTEST'
+import json
+from pathlib import Path
+import sys
+receipt = Path(sys.argv[1])
+data = json.loads(receipt.read_text())
+link = Path.home() / ".local/share/guts-desktop/gks/tmux.conf"
+source = str(Path(sys.argv[2]) / "config/tmux/keybindings.gks.conf")
+link.symlink_to(source)
+assert not link.exists() and link.is_symlink()
+data["files"].append({"path": str(link), "type": "link", "before": None,
+                      "original": None, "after": source, "mode": 0o644})
+receipt.write_text(json.dumps(data))
+PYTEST
 sha256sum "$state/dock-active.json" "$state/keybindings-active.json" > "$work/new.sha256"
 "$desktop" apply dock
 "$desktop" apply keybindings
+[[ ! -L "$HOME/.local/share/guts-desktop/gks/tmux.conf" ]]
 sha256sum -c "$work/new.sha256"
 stop_shell
 start_shell after --automation-script "$repo/tests/gnome-desktop-gks.js"

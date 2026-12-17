@@ -1,5 +1,8 @@
 # D2 — Development Environment
 
+> Registro histórico. La plataforma vigente y los pasos de instalación se
+> describen en [PLATFORM.md](PLATFORM.md).
+
 Core incluye Tmux y Btop vía paquetes nativos; Fastfetch 2.72.0,
 VS Code 1.148.0 (commit 661626d0e72f97806550790a98fb87116c9db825)
 y Zen 1.24.3b vía el catálogo de artefactos. No se agregan repositorios

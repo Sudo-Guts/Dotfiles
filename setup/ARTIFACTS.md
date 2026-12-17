@@ -72,7 +72,8 @@ funcional integral en Noble y GUI real de Kitty quedan pendientes.
 
 ## Ampliación D2
 
-Se incorporan VS Code, Zen y Fastfetch mediante el mismo catálogo y diario.
+VS Code y Zen usan el mismo catálogo y diario. Los antiguos activadores de
+Fastfetch pasan por la restauración C3. Su payload permanece en el almacén.
 Para Code se permite exclusivamente el CDN oficial Microsoft con commit
 exacto en la URL. El hash de la API de actualizaciones y el tamaño del
 archivo x86_64 se comprobaron. El tar oficial incluye un archivo regular

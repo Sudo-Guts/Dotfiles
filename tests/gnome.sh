@@ -41,11 +41,11 @@ for desktop in 'ubuntu:GNOME' GNOME '' NOTGNOME XFCE; do
                 source "$1/lib/common.sh"
                 source "$1/lib/modules.sh"
                 if dotfiles_module_enabled gnome; then die "GNOME pertenece a Core."; fi
-                dotfiles_modules_request avr
+                dotfiles_modules_request riscv
                 [[ "$DOTFILES_WITH_GNOME" == "$2" ]]
                 [[ " ${DOTFILES_SELECTED_MODULES[*]} " != *" gnome "* ]]
                 [[ "$DOTFILES_NVIM_MODULES" == "${DOTFILES_SELECTED_MODULES[*]}" ]]
-                for required in kitty cpp python hdl nvim-tools avr; do
+                for required in kitty cpp python hdl nvim-tools riscv; do
                     [[ " ${DOTFILES_SELECTED_MODULES[*]} " == *" $required "* ]]
                 done
             ' bash "$repo" "$historical"

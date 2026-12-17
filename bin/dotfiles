@@ -24,12 +24,8 @@ Uso: dotfiles <comando> [opciones]
   check     Comprueba sintaxis y ShellCheck; --nvim añade plugins y parsers.
 
 Opciones de install, update y plan:
-  --with-avr       AVR-GCC, AVR-LibC, Binutils AVR y AVRDUDE.
   --with-riscv     Toolchain bare-metal, GDB multiarch y QEMU.
-  --with-docker    Docker, sin cambiar los grupos del usuario.
   --with-gnome     Alias histórico sin efecto; no aplica preferencias gráficas.
-  --with-apache    Servidor web Apache mediante APT.
-  --with-ssh       Servidor OpenSSH mediante APT.
   --change-shell   Solo install: cambia el shell predeterminado a Zsh.
   --migrate-state  Solo install: respalda el estado de otra revisión o historial
                    y conserva los componentes opcionales elegidos.
@@ -42,9 +38,8 @@ ORFS es experimental. Los gates físicos siguen activos.
 GNOME es independiente de Core; el perfil gráfico todavía no está implementado.
 La personalización gráfica se gestionará mediante una operación explícita.
 Serie se instala por defecto para explorar el grafo Git con glpick.
-Tmux, VS Code, Btop, Fastfetch y Zen son componentes obligatorios de Core.
+VS Code, Btop y Zen son componentes obligatorios de Core.
 Los destinos sustituidos se conservan en <destino>.backup.XXXXXX/original.
-APT puede activar los servicios Apache y SSH al instalarlos.
 HELP
 }
 
