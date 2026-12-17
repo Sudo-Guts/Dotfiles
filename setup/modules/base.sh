@@ -48,7 +48,7 @@ mkdir -p "$HOME/.local/bin"
 # fd Compatibility
 # ============================================================
 
-# Debian/Ubuntu instala fd como:
+# Ubuntu instala fd como:
 #
 #   fdfind
 #

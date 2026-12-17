@@ -28,7 +28,6 @@ en `feature/stm32-dfu` (`abdc2ba`); esta fase no incorpora su código. El campo
 | `lib/packages.sh` | Fachada de paquetes y validacion del backend |
 | `lib/packages/apt.sh` | Consulta dpkg, instalacion APT y marcadores por ejecucion |
 | `lib/packages/pacman.sh` | Consulta dependencias locales e instala faltantes sin refrescar la BD |
-| `setup/packages/arch.conf` | Paquetes, comandos y disponibilidad Arch; sin duplicar el grafo |
 | `setup/` | Instaladores, versiones y preparación de Neovim |
 
 `tests/` contiene las comprobaciones auxiliares. Esta fase añade pruebas de
@@ -49,12 +48,8 @@ dependencias, comandos de
 ni `eval`. Los instaladores consumen sus paquetes con `apt_install_module`.
 
 Ese nombre se conserva como wrapper de `dotfiles_packages_install_module`.
-La interfaz comun, las reglas APT/Pacman y sus pruebas se describen en
-[Gestion de paquetes](PACKAGES.md). El manifiesto principal conserva sus
-datos APT y Arch declara sus diferencias en `setup/packages/arch.conf`.
-Core en Arch sigue bloqueado por GHDL obligatorio sin proveedor aprobado y
-validado. El inventario siguiente describe la ruta Ubuntu/Debian existente;
-la matriz Arch y sus limitaciones estan en la documentacion de paquetes.
+La resolución y la instalación de paquetes en Ubuntu 24.04 LTS se describen
+en [Gestión de paquetes](PACKAGES.md).
 
 Las dependencias deben aparecer antes que sus consumidores y estar activas.
 El orden explícito evita ciclos y mantiene `nvim-tools` al final, después de
@@ -101,7 +96,7 @@ Consulta [Digital VLSI](VLSI.md) para los locks, pruebas y gates obligatorios.
 Los gates físicos pendientes no bloquean Core; sí rechazan las operaciones
 físicas no validadas. `plan`, `install`, `update` y `doctor` distinguen
 capacidades diferidas y ORFS experimental. Los restantes bloqueos, incluidos
-GHDL en Arch y las ABI, se mantienen. Ver la [entrega Core](CORE_INSTALLATION_RELEASE.md).
+Las restricciones de ABI se mantienen. Ver la [entrega Core](CORE_INSTALLATION_RELEASE.md).
 
 Python 3 tambien ejecuta la serializacion de perfiles
 de C/C++ y HDL desde Neovim. Node/npm ejecutan e instalan Pyright. No se

@@ -203,6 +203,10 @@ def main():
     action = args.action
     if os.geteuid() == 0:
         raise ValueError("Ejecuta dotfiles-desktop como usuario normal.")
+    if action != "verify":
+        command("bash", "-c",
+                'source "$1/lib/common.sh"; dotfiles_platform_require_supported',
+                "bash", str(PROFILE.parent.parent))
     if os.environ.get("GSETTINGS_BACKEND", "dconf") != "dconf":
         raise ValueError("Este perfil requiere el backend dconf.")
     if action != "revert":

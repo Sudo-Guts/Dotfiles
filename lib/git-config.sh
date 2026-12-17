@@ -112,6 +112,7 @@ dotfiles_git_key_scope() {
     fi
 }
 
+# shellcheck disable=SC2120 # El preflight aislado también recibe un alcance explícito.
 dotfiles_git_config_preflight() {
     local detail="${1:-0}" i key hash classification record
     dotfiles_git_config_file

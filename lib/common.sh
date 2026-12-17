@@ -16,7 +16,7 @@
 #   - PATH del entorno de instalación
 #   - Manejo de errores
 #   - Ejecución privilegiada mediante sudo
-#   - Instalacion idempotente de paquetes APT/Pacman
+#   - Instalacion idempotente de paquetes APT
 #   - Descargas HTTP
 #   - Comparación de versiones
 #   - Sincronización de repositorios Git
@@ -119,8 +119,7 @@ require_command() {
 source "$DOTFILES_ROOT/lib/packages.sh"
 
 apt_install() {
-    dotfiles_packages_require_backend apt
-    dotfiles_packages_apt_install "$@"
+    dotfiles_packages_install "$@"
 }
 
 apt_install_module() {

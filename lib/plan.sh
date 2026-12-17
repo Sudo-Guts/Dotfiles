@@ -151,9 +151,6 @@ dotfiles_providers_preflight() {
                 fi
                 if [[ "$module" == klayout-python ]]; then
                     dotfiles_plan_note INFO "KLayout Python requiere CPython 3.12 x86_64; se confirma ABI antes de descargar."
-                    if [[ "$DOTFILES_PLATFORM_ID" != ubuntu || "$DOTFILES_PLATFORM_VERSION" != 24.04 ]]; then
-                        dotfiles_plan_note AVISO "KLayout Python: CPython 3.12 debe estar disponible; otras ABI no aprobadas."
-                    fi
                 fi
                 dotfiles_plan_validate dotfiles_artifact_paths_preflight "$module" 1 || true
             else
@@ -451,20 +448,10 @@ dotfiles_plan() {
         if (( ${#DOTFILES_PLATFORM_BLOCKERS[@]} == 0 )); then
             dotfiles_plan_note OK "Plataforma reconocida y requisitos minimos satisfechos; no certificada funcionalmente."
         fi
-        case "$DOTFILES_PLATFORM_ID" in
-            ubuntu)
-                if [[ "$DOTFILES_PLATFORM_VERSION" == 24.04 &&
-                      "${DOTFILES_PLATFORM_VERSION_CODENAME:-noble}" == noble ]]; then
-                    dotfiles_plan_note INFO "Referencia principal: Ubuntu Noble (24.04 LTS)."
-                else
-                    dotfiles_plan_note AVISO "Ubuntu reconocido, pero fuera de la referencia Noble comprobada documentalmente."
-                fi ;;
-            debian)
-                if [[ "$DOTFILES_PLATFORM_VERSION" != 12 && "$DOTFILES_PLATFORM_VERSION" != 13 ]]; then
-                    dotfiles_plan_note AVISO "Debian reconocido; esta version no se ha evaluado en la auditoria de proveedores."
-                fi ;;
-        esac
-        if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" != unknown ]]; then platform_ok=1; fi
+        if dotfiles_platform_supported; then
+            platform_ok=1
+            dotfiles_plan_note INFO "Referencia principal: Ubuntu Noble (24.04 LTS)."
+        fi
     else
         dotfiles_plan_note BLOQUEO "$DOTFILES_PLATFORM_ERROR"
     fi

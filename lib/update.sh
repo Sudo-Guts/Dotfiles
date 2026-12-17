@@ -15,9 +15,9 @@ dotfiles_update_validate() (
     unexpected="$(find "$work/bin" "$work/lib" "$work/setup" ! -type d ! -type f -print -quit)"
     [[ -z "$unexpected" ]] || die "Revision candidata con objeto de codigo incompatible: $unexpected"
     for file in bin/dotfiles bin/doctor.sh lib/common.sh lib/state.sh lib/update.sh lib/modules.sh lib/links.sh lib/plan.sh \
-                lib/backups.sh lib/git-config.sh lib/platform.sh lib/packages.sh lib/packages/apt.sh lib/packages/pacman.sh \
+                lib/backups.sh lib/git-config.sh lib/platform.sh lib/packages.sh lib/packages/apt.sh \
                 lib/artifacts.sh lib/archive.py setup/artifacts.conf lib/zsh-revisions.sh setup/zsh-revisions.conf setup/mason-audit.lua \
-                setup/manifest.sh setup/modules.conf setup/versions.sh setup/packages/arch.conf; do
+                setup/manifest.sh setup/modules.conf setup/versions.sh; do
         [[ -f "$work/$file" && ! -L "$work/$file" &&
            "$(realpath -e -- "$work/$file")" == "$work/$file" ]] ||
             die "Revision candidata incompatible: falta un archivo regular $file."

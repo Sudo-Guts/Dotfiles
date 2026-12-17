@@ -21,7 +21,7 @@ class InstallationTests(unittest.TestCase):
         self.bin = self.base / "bin"
         self.bin.mkdir()
         self.env = dict(os.environ)
-        for key in ("DOTFILES_APT_STAMP", "DOTFILES_APT_PACKAGES", "DOTFILES_NVIM_MODULES", "DOTFILES_UPDATE_REPO", "DOTFILES_UPDATE_APPLY_COMMIT"):
+        for key in ("ZSH", "ZSH_CUSTOM", "DOTFILES_APT_STAMP", "DOTFILES_APT_PACKAGES", "DOTFILES_NVIM_MODULES", "DOTFILES_UPDATE_REPO", "DOTFILES_UPDATE_APPLY_COMMIT"):
             self.env.pop(key, None)
         self.env.update(HOME=str(self.base / "home with spaces"), XDG_CONFIG_HOME=str(self.base / "config"), XDG_STATE_HOME=str(self.base / "state"), XDG_DATA_HOME=str(self.base / "data"), XDG_CACHE_HOME=str(self.base / "cache"), XDG_CURRENT_DESKTOP="XFCE", DOTFILES_ALLOW_ROOT="1", DOTFILES_UPDATE="0", PATH=f"{self.bin}:{os.environ['PATH']}")
         # Preflight exige el HOME real de un usuario antes de instalar.
@@ -72,13 +72,13 @@ class InstallationTests(unittest.TestCase):
         self.git(repo, "commit", "--quiet", "-m", "fixture")
         return repo
 
-    def test_debian_keeps_core_installation(self):
-        self.release.write_text('ID=debian\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\n')
+    def test_debian_install_is_rejected(self):
+        self.release.write_text("ID=debian\nVERSION_ID=12\n")
         repo = self.repository()
-        result, modules = self.install(repo, "--with-avr")
-        self.assertIn("ID=debian", result.stdout)
-        self.assertTrue({"cpp", "python", "hdl", "avr"}.issubset(modules))
-        self.assertEqual(self.state()["schema"], "4")
+        result = self.invoke(["bash", str(repo / "bin/dotfiles"), "install"], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Se requiere Ubuntu 24.04 LTS", result.stderr)
+        self.assertFalse(self.module_log.exists())
 
     def install(self, repo, *options, **environment):
         self.module_log.unlink(missing_ok=True)
@@ -185,9 +185,7 @@ class InstallationTests(unittest.TestCase):
     def test_update_uses_new_commit_and_keeps_options(self):
         self.check_update_from_upstream()
 
-    def test_debian_update_keeps_persistent_options(self):
-        self.release.write_text("ID=debian\nVERSION_ID=12\n")
-        self.check_update_from_upstream()
+
 
     def check_update_from_upstream(self):
         repo = self.repository()
@@ -574,10 +572,10 @@ fi
                 self.assertEqual(inventory.stat().st_mode & 0o777, 0o600)
 
     def test_docker_reuses_key_and_repository(self):
-        self.check_docker_repository("ID=debian\nVERSION_CODENAME=bookworm\n", "debian", "bookworm")
+        self.check_docker_repository("ID=ubuntu\nVERSION_ID=24.04\nVERSION_CODENAME=noble\n", "ubuntu", "noble")
 
     def test_docker_preserves_ubuntu_codename_priority(self):
-        self.check_docker_repository("ID=ubuntu\nVERSION_CODENAME=ignored\nUBUNTU_CODENAME=noble\n", "ubuntu", "noble")
+        self.check_docker_repository("ID=ubuntu\nVERSION_ID=24.04\nVERSION_CODENAME=ignored\nUBUNTU_CODENAME=noble\n", "ubuntu", "noble")
 
     def check_docker_repository(self, release_contents, distro, codename):
         repo = self.repository(stubs=False)

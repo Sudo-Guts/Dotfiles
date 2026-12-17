@@ -30,6 +30,5 @@ En Verilog y SystemVerilog los operadores se muestran como ASCII. El
 portapapeles sigue el flujo de [N3](NEOVIM-N3.md).
 
 `dotfiles doctor` verifica los artefactos C4 y el inventario de Neovim.
-La matriz Arch del módulo usa los mismos binarios musl. La instalación
-general en Arch sigue sujeta al requisito de GHDL descrito en
-[la política de plataformas](../setup/PLATFORM.md).
+Los artefactos x86_64 y aarch64 conservan sus pines. Consulta la
+[política de plataformas](../setup/PLATFORM.md).

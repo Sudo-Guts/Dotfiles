@@ -5,12 +5,10 @@ pending() { log "$*"; failures=$((failures+1)); }
 source "$DOTFILES_ROOT/lib/platform.sh"
 if dotfiles_platform_detect; then
     dotfiles_platform_report
-    case "$DOTFILES_PLATFORM_PACKAGE_FAMILY" in
-        pacman) log "Backend Pacman disponible; install/update Core bloqueados por el proveedor obligatorio de GHDL. El diagnostico sigue disponible." ;;
-        unknown) log "Distribucion no soportada; solo se ejecuta el diagnostico existente." ;;
-    esac
+    if ! dotfiles_platform_supported; then pending "$(dotfiles_platform_unsupported)"; exit 1; fi
 else
     pending "$DOTFILES_PLATFORM_ERROR"
+    exit 1
 fi
 check_command() {
     local binary
@@ -69,17 +67,10 @@ for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
             pending "OSS CAD Suite: falta proveedor administrado con herramientas compatibles."
         fi
     fi
-    commands="${DOTFILES_MODULE_COMMANDS[$module]}"
-    if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman || "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == apt ]]; then
-        dotfiles_packages_resolve_module "$module"
-        commands="$DOTFILES_RESOLVED_COMMANDS"
-        if [[ "$DOTFILES_RESOLVED_STATE" == pending ]]; then
-            if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman ]]; then
-                pending "Modulo Arch pendiente: $module. $DOTFILES_RESOLVED_REASON"
-            else
-                pending "Modulo pendiente: $module. $DOTFILES_RESOLVED_REASON"
-            fi
-        fi
+    dotfiles_packages_resolve_module "$module"
+    commands="$DOTFILES_RESOLVED_COMMANDS"
+    if [[ "$DOTFILES_RESOLVED_STATE" == pending ]]; then
+        pending "Modulo pendiente: $module. $DOTFILES_RESOLVED_REASON"
     fi
     for cmd in $commands; do
         fallback=""

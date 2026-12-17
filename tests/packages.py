@@ -260,24 +260,19 @@ exit "$result_code"'''
         self.assertFalse(self.stamp.exists())
         self.assertFalse(self.processed.exists())
 
-    def test_module_interfaces_keep_both_apt_distributions(self):
-        for distro, interface in (("ubuntu", "apt_install_module"), ("debian", "dotfiles_packages_install_module")):
-            with self.subTest(distro=distro):
-                self.release.write_text(f"ID={distro}\n")
-                self.success(self.call(interface, "git", DOTFILES_UPDATE="1"))
+    def test_module_interfaces_share_apt(self):
+        for interface in ("apt_install_module", "dotfiles_packages_install_module"):
+            self.success(self.call(interface, "git", DOTFILES_UPDATE="1"))
         self.assertEqual(self.apt(), [["update"], ["install", "-y", "--no-install-recommends", "git", "gh"]])
 
-    def test_graphical_runtime_library_names_follow_apt_distribution(self):
-        for distribution, release, suffix in (("ubuntu", "24.04", "t64"), ("debian", "13", "t64"), ("debian", "12", "")):
-            with self.subTest(distribution=distribution, release=release):
-                self.release.write_text(f"ID={distribution}\nVERSION_ID={release}\n")
-                before = self.snapshot()
-                for module in ("vscode", "zen"):
-                    result = self.shell('dotfiles_packages_resolve_module "$2"; printf "%s\\n" "${DOTFILES_RESOLVED_PACKAGES[@]}"', module)
-                    self.success(result)
-                    self.assertIn("libgtk-3-0" + suffix, result.stdout.splitlines())
-                    self.assertIn("libasound2" + suffix, result.stdout.splitlines())
-                self.assertEqual(before, self.snapshot())
+    def test_noble_graphical_runtime_libraries(self):
+        before = self.snapshot()
+        for module in ("vscode", "zen"):
+            result = self.shell('dotfiles_packages_resolve_module "$2"; printf "%s\n" "${DOTFILES_RESOLVED_PACKAGES[@]}"', module)
+            self.success(result)
+            self.assertIn("libgtk-3-0t64", result.stdout.splitlines())
+            self.assertIn("libasound2t64", result.stdout.splitlines())
+        self.assertEqual(before, self.snapshot())
 
     def test_noble_all_optional_packages_and_idempotence(self):
         # APT simulado; el alta del repositorio Docker se prueba aparte.
@@ -311,7 +306,7 @@ exit "$result_code"'''
             self.assertEqual(self.snapshot(), before)
 
     def test_unknown_backends_reject_every_public_interface(self):
-        for distro in ("unknown", "linuxmint"):
+        for distro in ("unknown", "linuxmint", "arch", "debian"):
             self.release.write_text(f'ID={distro}\nID_LIKE="ubuntu debian"\n')
             for interface, argument in (("apt_install", "alpha"), ("dotfiles_packages_install", "alpha"), ("apt_install_module", "base"), ("dotfiles_packages_install_module", "base"), ("dotfiles_packages_install_module", "nvim-tools")):
                 with self.subTest(distro=distro, interface=interface, argument=argument):
@@ -321,13 +316,7 @@ exit "$result_code"'''
                     self.assertIn(distro, result.stderr)
                     self.assertEqual(self.snapshot(), before)
 
-    def test_arch_rejects_historical_apt_names_before_any_manager(self):
-        self.release.write_text("ID=arch\n")
-        before = self.snapshot()
-        result = self.call("apt_install", "build-essential", DOTFILES_PLATFORM_PACKAGE_FAMILY="apt")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("no se envian nombres APT a Pacman", result.stderr)
-        self.assertEqual(self.snapshot(), before)
+
 
     def test_riscv_system_mode_preserves_package_contract(self):
         result = self.shell('bash "$1/setup/modules/riscv.sh"')

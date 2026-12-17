@@ -47,6 +47,7 @@ dotfiles_platform_value() {
 # Sin argumentos usa rutas del sistema y uname. Los parametros explicitos
 # permiten probar archivos aislados; la CLI nunca los toma del entorno.
 # Devuelve 1 y DOTFILES_PLATFORM_ERROR ante datos ausentes o invalidos.
+# shellcheck disable=SC2120 # Las pruebas invocan la detección con archivos aislados.
 dotfiles_platform_detect() {
     local primary="${1:-/etc/os-release}" fallback="${2:-/usr/lib/os-release}"
     local architecture="${3:-}" file line key value line_number=0
@@ -111,10 +112,21 @@ dotfiles_platform_detect() {
     DOTFILES_PLATFORM_ID_LIKE="${release[ID_LIKE]:-}"
     DOTFILES_PLATFORM_VERSION_CODENAME="${release[VERSION_CODENAME]:-}"
     DOTFILES_PLATFORM_UBUNTU_CODENAME="${release[UBUNTU_CODENAME]:-}"
-    case "$DOTFILES_PLATFORM_ID" in
-        ubuntu|debian) DOTFILES_PLATFORM_PACKAGE_FAMILY="apt" ;;
-        arch) DOTFILES_PLATFORM_PACKAGE_FAMILY="pacman" ;;
-    esac
+    if dotfiles_platform_supported; then DOTFILES_PLATFORM_PACKAGE_FAMILY=apt; fi
+}
+
+dotfiles_platform_supported() {
+    [[ "$DOTFILES_PLATFORM_ID" == ubuntu && "$DOTFILES_PLATFORM_VERSION" == 24.04 ]]
+}
+
+dotfiles_platform_unsupported() {
+    printf 'Plataforma no soportada: ID=%s, VERSION_ID=%s. Se requiere Ubuntu 24.04 LTS.\n' \
+        "$DOTFILES_PLATFORM_ID" "${DOTFILES_PLATFORM_VERSION:-sin VERSION_ID}"
+}
+
+dotfiles_platform_require_supported() {
+    dotfiles_platform_detect || die "$DOTFILES_PLATFORM_ERROR"
+    dotfiles_platform_supported || die "$(dotfiles_platform_unsupported)"
 }
 
 # Informa datos detectados, sin afirmar certificacion de versiones.
@@ -132,25 +144,18 @@ dotfiles_platform_requirements() {
         install|update|link|plan) ;;
         *) die "Operacion de preflight desconocida: $operation." ;;
     esac
-    case "$DOTFILES_PLATFORM_ID" in
-        arch|ubuntu|debian) ;;
-        *) DOTFILES_PLATFORM_BLOCKERS+=("No se permite $operation en ID=$DOTFILES_PLATFORM_ID (ID_LIKE=${DOTFILES_PLATFORM_ID_LIKE:-ninguno}): distribucion no soportada; las derivadas requieren validacion explicita.")
-           return 0 ;;
-    esac
+    if ! dotfiles_platform_supported; then
+        DOTFILES_PLATFORM_BLOCKERS+=("$(dotfiles_platform_unsupported)")
+        return 0
+    fi
     if [[ "$operation" != link ]]; then
-        if [[ "$DOTFILES_PLATFORM_PACKAGE_FAMILY" == pacman ]]; then
-            DOTFILES_PLATFORM_BLOCKERS+=("Arch Linux reconocido: backend Pacman disponible, pero install/update Core siguen bloqueados: GHDL es obligatorio y su proveedor no esta aprobado y validado. No se aplicaron cambios.")
-        fi
         case "$DOTFILES_PLATFORM_ARCH" in
             x86_64|aarch64|arm64) ;;
             *) DOTFILES_PLATFORM_BLOCKERS+=("Arquitectura no contemplada para $operation: $DOTFILES_PLATFORM_ARCH. Los binarios core requieren x86_64 o ARM64.") ;;
         esac
         # Solo herramientas del bootstrap; base instala curl, Zsh y lenguajes.
         prerequisites+=(git flock cp rm find grep sed sort head tar)
-        case "$DOTFILES_PLATFORM_PACKAGE_FAMILY" in
-            apt) prerequisites+=(apt-get dpkg-query) ;;
-            pacman) prerequisites+=(pacman) ;;
-        esac
+        prerequisites+=(apt-get dpkg-query)
         if (( EUID != 0 )); then prerequisites+=(sudo); fi
     fi
     for prerequisite in "${prerequisites[@]}"; do

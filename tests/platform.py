@@ -26,14 +26,9 @@ db = json.loads(Path(os.environ["TEST_PLAN_DB"]).read_text())
 installed = db.get("installed", {})
 candidates = db.get("candidates", {})
 owners = db.get("owners", {})
-family = os.environ["TEST_PLAN_FAMILY"]
 def reject():
     Path(os.environ["TEST_COMMAND_LOG"]).write_text(name + " " + " ".join(args))
     sys.exit(97)
-if name in ("dpkg-query", "apt-cache") and family != "apt":
-    reject()
-if name == "pacman" and family != "pacman":
-    reject()
 if name == "dpkg-query":
     if len(args) == 4 and args[:3] == ["-W", "-f=${Status}\\\\t${Version}\\\\n", "--"]:
         package = args[3]
@@ -56,29 +51,7 @@ elif name == "apt-cache":
     for p in args[6:]:
         if p in installed or p in candidates:
             print(f"{p}:\\n  Installed: {installed.get(p, '(none)')}\\n  Candidate: {candidates.get(p, '(none)')}")
-elif name == "pacman":
-    if len(args) != 3 or args[1] != "--":
-        reject()
-    p = args[2]
-    if args[0] == "-T":
-        if p not in installed and p not in db.get("provides", []):
-            print(p)
-            sys.exit(127)
-    elif args[0] == "-Q":
-        if p not in installed:
-            sys.exit(1)
-        print(p, installed[p])
-    elif args[0] == "-Si":
-        if p not in candidates:
-            sys.exit(1)
-        print("Name            : " + p)
-        print("Version         : " + candidates[p])
-    elif args[0] == "-Qoq":
-        if p not in owners:
-            sys.exit(1)
-        print(owners[p])
-    else:
-        reject()
+
 else:
     reject()
 """
@@ -96,14 +69,14 @@ class PlatformTests(unittest.TestCase):
         self.release.write_text('ID=ubuntu\nNAME="Ubuntu"\nVERSION_ID="24.04"\n')
         self.env = dict(os.environ)
         for key in tuple(self.env):
-            if key.startswith("DOTFILES_"):
+            if key.startswith("DOTFILES_") or key in ("ZSH", "ZSH_CUSTOM"):
                 self.env.pop(key)
         self.env.update(HOME=str(self.base / "home with spaces"), XDG_CONFIG_HOME=str(self.base / "config"), XDG_STATE_HOME=str(self.base / "state"), XDG_DATA_HOME=str(self.base / "data"), XDG_CACHE_HOME=str(self.base / "cache"), XDG_CURRENT_DESKTOP="XFCE", DOTFILES_ALLOW_ROOT="1", PATH=f"{self.bin}:{os.environ['PATH']}")
         home = Path(self.env["HOME"])
         home.mkdir()
         (home / ".zshrc").write_text("configuracion personal\n")
         self.executable("uname", "printf 'x86_64\\n'\n")
-        for name in ("apt-get", "dpkg-query", "pacman", "sudo", "chsh"):
+        for name in ("apt-get", "dpkg-query", "sudo", "chsh"):
             self.executable(name, "exit 97\n")
 
     def executable(self, name, body):
@@ -148,7 +121,7 @@ fi'''
 
     def guard_commands(self):
         self.env["TEST_COMMAND_LOG"] = str(self.base / "commands.log")
-        for name in ("apt-get", "dpkg-query", "pacman", "git", "sudo", "chsh", "ln", "mv", "cp", "flock", "mkdir", "mktemp", "curl"):
+        for name in ("apt-get", "dpkg-query", "git", "sudo", "chsh", "ln", "mv", "cp", "flock", "mkdir", "mktemp", "curl"):
             self.executable(name, 'printf "%s\\n" "${0##*/} $*" >> "$TEST_COMMAND_LOG"\nexit 97\n')
 
     def assert_rejected_without_changes(self, repo, operation, message, *options, **environment):
@@ -171,9 +144,9 @@ fi'''
 
     def test_distribution_fields_and_package_families(self):
         examples = (
-            ("ID=arch\nNAME=\"Arch Linux\"\n", "arch", "Arch Linux", "", "pacman"),
+            ("ID=arch\nNAME=\"Arch Linux\"\n", "arch", "Arch Linux", "", "unknown"),
             ("ID='ubuntu'\nNAME=Ubuntu\nVERSION_ID='24.04'\n", "ubuntu", "Ubuntu", "24.04", "apt"),
-            ('ID=debian\nNAME="Debian GNU/Linux"\nVERSION_ID="13"\n', "debian", "Debian GNU/Linux", "13", "apt"),
+            ('ID=debian\nNAME="Debian GNU/Linux"\nVERSION_ID="13"\n', "debian", "Debian GNU/Linux", "13", "unknown"),
             ('ID=linuxmint\nNAME="Linux Mint"\nID_LIKE="ubuntu debian"\n', "linuxmint", "Linux Mint", "", "unknown"),
         )
         for contents, identifier, name, version, family in examples:
@@ -252,22 +225,17 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.snapshot(), before)
 
-    def test_arch_install_update_stop_before_any_effect(self):
-        self.release.write_text("ID=arch\n")
+    def test_unsupported_platforms_stop_before_any_effect(self):
         repo = self.repository()
         self.guard_commands()
-        for operation in ("install", "update"):
-            for existing_state in (False, True):
-                with self.subTest(operation=operation, existing_state=existing_state):
-                    state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
-                    if existing_state:
-                        state.parent.mkdir(parents=True, exist_ok=True)
-                        state.write_text("estado anterior que no debe leerse ni migrarse\n")
-                        state.chmod(0o640)
-                    else:
-                        state.unlink(missing_ok=True)
-                    options = ("--with-docker", "--migrate-state", "--change-shell") if operation == "install" else ("--with-avr",)
-                    self.assert_rejected_without_changes(repo, operation, "GHDL es obligatorio", *options)
+        state = Path(self.env["XDG_STATE_HOME"]) / "dotfiles/install.state"
+        state.parent.mkdir(parents=True)
+        state.write_text("estado anterior que no debe leerse ni migrarse\n")
+        for identifier, version in (("arch", ""), ("debian", "13"), ("ubuntu", "22.04"), ("ubuntu", "26.04")):
+            self.release.write_text(f"ID={identifier}\nVERSION_ID={version}\n")
+            for operation in ("install", "update", "link", "doctor"):
+                with self.subTest(identifier=identifier, version=version, operation=operation):
+                    self.assert_rejected_without_changes(repo, operation, "Se requiere Ubuntu 24.04 LTS")
 
     def test_unknown_derivative_rejects_all_mutations(self):
         self.release.write_text('ID=linuxmint\nID_LIKE="ubuntu debian"\n')
@@ -303,7 +271,7 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         self.guard_commands()
         fake = self.base / "fake-ubuntu"
         fake.write_text("ID=ubuntu\n")
-        self.assert_rejected_without_changes(repo, "install", "backend Pacman", DOTFILES_OS_RELEASE=str(fake), DOTFILES_PLATFORM_ID="ubuntu", DOTFILES_PLATFORM_PACKAGE_FAMILY="apt", DOTFILES_PLATFORM_ARCH="x86_64")
+        self.assert_rejected_without_changes(repo, "install", "ID=arch", DOTFILES_OS_RELEASE=str(fake), DOTFILES_PLATFORM_ID="ubuntu", DOTFILES_PLATFORM_PACKAGE_FAMILY="apt", DOTFILES_PLATFORM_ARCH="x86_64")
 
     def test_missing_backend_command_fails_without_writes(self):
         repo = self.repository()
@@ -330,11 +298,10 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         path = self.limited_path({"chsh"})
         self.assert_rejected_without_changes(repo, "install", "falta chsh", "--change-shell", PATH=path)
 
-    def test_arch_link_needs_neither_backend_nor_supported_binary_architecture(self):
-        self.release.write_text("ID=arch\n")
+    def test_noble_link_needs_neither_backend_nor_supported_binary_architecture(self):
         repo = self.repository()
         self.executable("uname", "printf 'riscv64\\n'\n")
-        path = self.limited_path({"apt-get", "dpkg-query", "pacman", "git", "sudo"})
+        path = self.limited_path({"apt-get", "dpkg-query", "git", "sudo"})
         result = self.invoke([BASH, str(repo / "bin/dotfiles"), "link"], PATH=path)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         home = Path(self.env["HOME"])
@@ -365,8 +332,8 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         before = self.snapshot()
         result = self.invoke([BASH, str(repo / "bin/dotfiles"), "doctor"])
         self.assertIn("ID=unknown", result.stdout)
-        self.assertIn("solo se ejecuta el diagnostico", result.stdout)
-        self.assertIn("pendientes", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Se requiere Ubuntu 24.04 LTS", result.stdout)
         self.assertEqual(self.snapshot(), before)
 
 
@@ -379,7 +346,6 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
             self.assertEqual(result.returncode, 0, result.stderr)
         self.env.update(TEST_COMMAND_LOG=str(self.base / "forbidden.log"),
                         TEST_REAL_GIT=GIT, TEST_PLAN_DB=str(self.base / "plan.json"),
-                        TEST_PLAN_FAMILY="pacman" if identifier == "arch" else "apt",
                         TEST_PLAN_GLIBC=glibc, TEST_PLAN_ARCH="x86_64")
         self.plan_db(candidates={"neovim": "0.9.5-6ubuntu2", "kitty": "0.32.2-1ubuntu0.4",
                                  "tree-sitter-cli": "0.20.8-5", "nodejs": "18.19.1+dfsg-6ubuntu5",
@@ -388,7 +354,7 @@ if dotfiles_platform_detect "$2.missing" "$3.missing" "$4"; then exit 1; fi
         for name in ("apt-get", "sudo", "curl", "wget", "chsh", "ln", "mv", "cp",
                      "flock", "mkdir", "mktemp", "rm", "rmdir", "touch", "gsettings", "systemctl"):
             self.executable(name, 'printf "%s\\n" "${0##*/} $*" > "$TEST_COMMAND_LOG"\nexit 97\n')
-        for name in ("apt-cache", "dpkg-query", "pacman"):
+        for name in ("apt-cache", "dpkg-query"):
             path = self.bin / name
             path.write_text(PLAN_PACKAGES)
             path.chmod(0o755)
@@ -476,42 +442,28 @@ exit 97
         self.assertIn("Estado historico GNOME: sin estado previo", output)
         self.assertNotIn("Comando gsettings", output)
 
-    def test_plan_bookworm_blocks_incompatible_required_artifact_before_writes(self):
-        repo = self.plan_fixture("debian", "12", "bookworm", "2.36")
+    def test_plan_blocks_incompatible_required_artifact_before_writes(self):
+        repo = self.plan_fixture(glibc="2.36")
         output = self.plan_run(repo, expected=1)
         self.assertIn("treesitter-cli: artefacto incompatible con glibc 2.36 (requiere 2.39)", output)
         for operation in ("install", "update"):
             self.assertIn("artefacto incompatible", self.plan_run(repo, expected=1, operation=operation))
 
-    def test_plan_trixie_and_arm64_do_not_inherit_bookworm_block(self):
-        repo = self.plan_fixture("debian", "13", "trixie", "2.41")
-        output = self.plan_run(repo)
-        self.assertIn("Codename: trixie", output)
-        self.assertNotIn("artefacto incompatible", output)
-        self.release.write_text("ID=debian\nVERSION_ID=12\nVERSION_CODENAME=bookworm\n")
-        output = self.plan_run(repo, expected=1, TEST_PLAN_ARCH="aarch64", TEST_PLAN_GLIBC="2.36")
+    def test_plan_arm64_checks_architecture_specific_artifacts(self):
+        repo = self.plan_fixture()
+        output = self.plan_run(repo, expected=1, TEST_PLAN_ARCH="aarch64")
         self.assertIn("tree-sitter-cli-linux-arm64.zip", output)
-        self.assertNotIn("GLIBC_2.39", output)
         self.assertIn("oss-cad: sin artefacto para arquitectura aarch64", output)
 
-    def test_plan_arch_reports_pending_providers_and_native_candidates(self):
-        repo = self.plan_fixture("arch", "", "", "2.42")
-        self.plan_db(installed={"git": "2.50.0-1"}, candidates={"gtkwave": "3.3.116-2"}, provides=["xz"])
-        (self.bin / "gsettings").unlink()
-        session = dict(XDG_CURRENT_DESKTOP="ubuntu:GNOME", XDG_SESSION_TYPE="wayland")
-        output = self.plan_run(repo, "--with-riscv", "--with-docker", "--with-gnome", expected=1, **session)
-        for value in ("familia=pacman", "GHDL es obligatorio", "hdl: proveedor pendiente",
-                      "riscv: proveedor pendiente", "docker: proveedor pendiente",
-                      "Paquete git: instalado/satisfecho 2.50.0-1",
-                      "Paquete xz: instalado/satisfecho por proveedor", "candidato local=3.3.116-2"):
-            self.assertIn(value, output)
-        selected = next(line for line in output.splitlines() if "Seleccion efectiva:" in line).split()
-        self.assertNotIn("gnome", selected)
-        self.assertIn("hdl", selected)
-        for operation in ("install", "update"):
-            self.assertIn("GHDL es obligatorio", self.plan_run(repo, "--with-gnome", operation=operation, expected=1, **session))
-        (self.bin / "pacman").unlink()
-        self.assertIn("falta el requisito minimo pacman", self.plan_run(repo, expected=1))
+    def test_plan_rejects_other_distributions_without_querying_apt(self):
+        repo = self.plan_fixture("arch", "", "")
+        for contents in ("ID=arch\n", "ID=debian\nVERSION_ID=13\n"):
+            self.release.write_text(contents)
+            for binary in ("apt-cache", "dpkg-query"):
+                self.executable(binary, 'touch "$TEST_COMMAND_LOG"; exit 97\n')
+            output = self.plan_run(repo, expected=1)
+            self.assertIn("Se requiere Ubuntu 24.04 LTS", output)
+            self.assertNotIn("Paquete git:", output)
 
     def test_plan_architecture_and_missing_managers(self):
         repo = self.plan_fixture()
@@ -534,7 +486,7 @@ exit 97
         self.assertIn("candidato desconocido en indices locales", self.plan_run(repo))
 
     def test_plan_uses_native_version_metadata_but_never_executes_binary(self):
-        repo = self.plan_fixture("debian", "12", "bookworm", "2.36")
+        repo = self.plan_fixture(glibc="2.36")
         self.executable("tree-sitter", 'printf "binary executed\\n" > "$TEST_COMMAND_LOG"\nexit 97\n')
         path = str(self.bin / "tree-sitter")
         for version, expected in (("0.20.8-5", 1), ("0.27.0-1", 0)):

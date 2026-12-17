@@ -16,9 +16,7 @@ y ejecuta `dotfiles plan` antes de aplicar. La
 [guía del laboratorio físico](setup/CORE_COMPLETION.md) conserva las pruebas
 y la validación externa pendiente.
 
-Configuración personal para un entorno de desarrollo en Debian y Ubuntu. La
-plataforma principal es Ubuntu 24.04.5 LTS (Noble); Arch sigue pendiente de
-validar GHDL para instalar Core. Incluye Zsh, Kitty, Tmux, Neovim y VS Code.
+Configuración personal para un entorno de desarrollo en Ubuntu 24.04 LTS (Noble).
 
 ## Qué incluye
 
@@ -77,17 +75,9 @@ usa exclusivamente datos de Open PDKs y no habilita estos objetivos.
 
 ## Instalación
 
-El preflight identifica Arch, Ubuntu y Debian antes de escribir estado o enlaces
-y antes de sincronizar Git. APT conserva la instalacion Ubuntu/Debian. El
-backend Pacman y el catalogo Arch estan implementados con pruebas simuladas;
-`install` y `update` Core en Arch siguen bloqueados porque GHDL es obligatorio
-y su proveedor no esta aprobado y validado. `link` sigue disponible con sus
-respaldos. Las derivadas no se habilitan mediante `ID_LIKE`.
-Consulta [plataforma y preflight](setup/PLATFORM.md) para los requisitos,
-la matriz de comandos y las pruebas; [gestion de paquetes](setup/PACKAGES.md)
-explica las equivalencias, los pendientes y la politica Pacman. El usuario
-mantiene Arch actualizado explicitamente; el bootstrap solo pide paquetes
-faltantes, sin refrescar la base ni actualizar el sistema.
+El preflight exige Ubuntu 24.04 LTS antes de escribir estado o enlaces,
+sincronizar Git o ejecutar APT. Consulta la [política de plataformas](setup/PLATFORM.md)
+y la [gestión de paquetes](setup/PACKAGES.md).
 
 La preparacion del sistema y sus repositorios corresponde a Workstation.
 Requiere Git antes de clonar y acceso a Internet para la instalacion real.

@@ -87,6 +87,7 @@ case "$command_name" in
         source "$DOTFILES_ROOT/lib/git-config.sh"
         source "$DOTFILES_ROOT/lib/artifacts.sh"
         source "$DOTFILES_ROOT/lib/integrity.sh"
+        if (( ! dry )); then dotfiles_platform_require_supported; fi
         dotfiles_integrity_migrate "$dry" "$mark" "$device"
         exit 0 ;;
     help|--help|-h) usage; exit 0 ;;
@@ -154,6 +155,7 @@ if [[ "$command_name" == backups || "$command_name" == restore ]]; then
     dotfiles_backup_load "$1"
     if (( ! dry )); then
         if (( EUID == 0 )) && [[ "${DOTFILES_ALLOW_ROOT:-0}" != 1 ]]; then die "Ejecuta dotfiles como usuario normal, sin sudo."; fi
+        dotfiles_platform_require_supported
         dotfiles_state_lock paths
     fi
     dotfiles_backup_load "$1"
