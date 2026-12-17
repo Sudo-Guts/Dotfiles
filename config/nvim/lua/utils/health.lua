@@ -22,7 +22,7 @@ end
 
 function M.setup()
     vim.api.nvim_create_user_command("DotfilesHealth", function()
-        vim.cmd("checkhealth config.nvim")
+        vim.cmd("checkhealth utils")
     end, { desc = "Revisar el entorno de Neovim sin descargar componentes" })
 end
 

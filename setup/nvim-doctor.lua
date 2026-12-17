@@ -38,12 +38,12 @@ function M.status()
     end
     local ok, err = pcall(M.plugins)
     add("Plugins fijados", ok, ok and "commits y restricciones correctos" or err)
-    for name, issue in pairs(require("config.nvim.health").issues) do
+    for name, issue in pairs(require("utils.health").issues) do
         add(name, false, issue.message, issue.required)
     end
     local tools_ok, tools = pcall(function()
         require("lazy").load({ plugins = { "mason.nvim", "nvim-treesitter" } })
-        return require("config.nvim.tools").status()
+        return require("tools.tools").status()
     end)
     if tools_ok then
         for _, item in ipairs(tools) do
@@ -57,14 +57,14 @@ function M.status()
                 add(item.name, true, item.version)
             end
         end
-        if require("config.nvim.tools").enabled("hdl") then
+        if require("tools.tools").enabled("hdl") then
             add("verible-verilog-format", vim.fn.executable("verible-verilog-format") == 1, "formateador HDL")
         end
     else
         add("Herramientas", false, tools)
     end
     local parsers_ok, parsers = pcall(function()
-        return require("config.nvim.parsers").status()
+        return require("tools.parsers").status()
     end)
     if parsers_ok then
         for _, item in ipairs(parsers) do

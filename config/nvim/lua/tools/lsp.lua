@@ -1,4 +1,4 @@
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 local M = {}
 
@@ -36,7 +36,7 @@ function M.setup_capabilities()
     local ok, cmp = pcall(require, "cmp_nvim_lsp")
     local capabilities = ok and cmp.default_capabilities() or vim.lsp.protocol.make_client_capabilities()
     if not ok then
-        require("config.nvim.health").report("cmp-lsp", "Autocompletado LSP incompleto; se mantienen las capacidades nativas.")
+        require("utils.health").report("cmp-lsp", "Autocompletado LSP incompleto; se mantienen las capacidades nativas.")
     end
     vim.lsp.config("*", { capabilities = capabilities })
 end
@@ -103,17 +103,17 @@ function M.enable_servers(bufnr)
     for server, executable in pairs(M.servers) do
         if vim.tbl_contains(filetypes[server], ft) then
             if vim.fn.executable(executable) == 0 then
-                require("config.nvim.health").report("lsp:" .. server, "Falta " .. executable .. " para " .. ft .. "; ejecuta dotfiles install. La edición sigue disponible.")
+                require("utils.health").report("lsp:" .. server, "Falta " .. executable .. " para " .. ft .. "; ejecuta dotfiles install. La edición sigue disponible.")
             else
                 local ok = true
                 if not configured[server] then
-                    ok = require("config.nvim.health").guard("lsp-config:" .. server, function()
+                    ok = require("utils.health").guard("lsp-config:" .. server, function()
                         vim.lsp.config(server, dofile(vim.fn.stdpath("config") .. "/lsp/" .. server .. ".lua"))
                     end)
                     configured[server] = ok
                 end
                 if ok then
-                    require("config.nvim.health").issues["lsp:" .. server] = nil
+                    require("utils.health").issues["lsp:" .. server] = nil
                     vim.lsp.enable(server)
                 end
             end

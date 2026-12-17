@@ -77,7 +77,7 @@ dotfiles_packages_install_module() {
     case "$DOTFILES_RESOLVED_STATE" in
         pending) die "Modulo pendiente: $name. $DOTFILES_RESOLVED_REASON" ;;
         none) return 0 ;;
-        native) dotfiles_packages_install "${DOTFILES_RESOLVED_PACKAGES[@]}" ;;
+        native) dotfiles_packages_apt_install "${DOTFILES_RESOLVED_PACKAGES[@]}" ;;
     esac
 }
 

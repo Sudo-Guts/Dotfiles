@@ -55,4 +55,4 @@ if vim.env.TERM == "xterm-kitty" then
   end)
 end
 
-require("config.nvim.whitespace").setup()
+require("core.whitespace").setup()

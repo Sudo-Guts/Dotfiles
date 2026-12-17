@@ -2,6 +2,21 @@
 # C4: catalogo fijado, payloads versionados y activadores del diario C3.
 # Solo se escribe tras verificar toda la descarga. No se adopta propiedad
 # de instalaciones anteriores por version, nombre de ruta o permisos.
+# Los proveedores sin versión configurable usan la versión del catálogo.
+# Ambas arquitecturas deben declarar el mismo pin.
+dotfiles_artifact_fixed_version() {
+    local module="$1" name version selected=""
+    [[ -r "$DOTFILES_ROOT/setup/artifacts.conf" ]] || return 1
+    while IFS='|' read -r name version _; do
+        [[ "$name" == "$module" ]] || continue
+        [[ "$version" =~ ^[0-9]+(\.[0-9]+)+(-b)?$ &&
+           ( -z "$selected" || "$selected" == "$version" ) ]] || return 1
+        selected="$version"
+    done < "$DOTFILES_ROOT/setup/artifacts.conf"
+    [[ -n "$selected" ]] || return 1
+    printf '%s\n' "$selected"
+}
+
 dotfiles_artifact_contract() {
     ART_MANAGED_ONLY=0
     case "$1" in
@@ -13,11 +28,14 @@ dotfiles_artifact_contract() {
         kitty) ART_VERSION="$KITTY_VERSION"; ART_MIN="$KITTY_MIN_VERSION"; ART_CMD=kitty; ART_EXEC=bin/kitty ;;
         serie) ART_VERSION="$SERIE_VERSION"; ART_MIN="$SERIE_MIN_VERSION"; ART_CMD=serie; ART_EXEC=serie ;;
         treesitter-cli) ART_VERSION="$TREE_SITTER_VERSION"; ART_MIN="$TREE_SITTER_MIN_VERSION"; ART_CMD=tree-sitter; ART_EXEC=tree-sitter ;;
-        vscode) ART_VERSION="$VSCODE_VERSION"; ART_MIN="$VSCODE_VERSION"; ART_CMD=code; ART_EXEC=code ;;
-        zen) ART_VERSION="$ZEN_VERSION"; ART_MIN="$ZEN_VERSION"; ART_CMD=zen; ART_EXEC=zen ;;
-        typst) ART_VERSION="$TYPST_VERSION"; ART_MIN="$TYPST_VERSION"; ART_CMD=typst; ART_EXEC=typst; ART_MANAGED_ONLY=1 ;;
-        tinymist) ART_VERSION="$TINYMIST_VERSION"; ART_MIN="$TINYMIST_VERSION"; ART_CMD=tinymist; ART_EXEC=tinymist; ART_MANAGED_ONLY=1 ;;
-        websocat) ART_VERSION="$WEBSOCAT_VERSION"; ART_MIN="$WEBSOCAT_VERSION"; ART_CMD=websocat; ART_EXEC=websocat; ART_MANAGED_ONLY=1 ;;
+        vscode|zen|typst|tinymist|websocat)
+            ART_VERSION="$(dotfiles_artifact_fixed_version "$1")" || return 1
+            ART_MIN="$ART_VERSION"
+            ART_CMD="$1"; ART_EXEC="$1"
+            case "$1" in
+                vscode) ART_CMD=code; ART_EXEC=code ;;
+                typst|tinymist|websocat) ART_MANAGED_ONLY=1 ;;
+            esac ;;
         fonts) ART_VERSION="$NERD_FONT_VERSION"; ART_MIN="$NERD_FONT_VERSION"; ART_CMD=""; ART_EXEC="" ;;
         *) return 1 ;;
     esac

@@ -47,7 +47,7 @@ return {
         telescope.load_extension("ui-select")
         local ok, err = pcall(telescope.load_extension, "fzf")
         if not ok then
-            require("config.nvim.health").report("telescope-fzf", "Telescope utiliza su búsqueda estándar; la extensión fzf no está disponible: " .. tostring(err))
+            require("utils.health").report("telescope-fzf", "Telescope utiliza su búsqueda estándar; la extensión fzf no está disponible: " .. tostring(err))
         end
     end,
 }

@@ -1,6 +1,6 @@
 local M = {}
-local process_log = require("config.nvim.process")
-local icons = require("config.nvim.icons")
+local process_log = require("tools.process")
+local icons = require("utils.icons")
 local terminal_buf
 local jobs = {}
 local stopping, restarts = {}, {}
@@ -309,7 +309,7 @@ function M.safe(action)
 end
 
 function M.restart(server, root)
-  local executable = require("config.nvim.lsp").servers[server]
+  local executable = require("tools.lsp").servers[server]
   if not executable or vim.fn.executable(executable) == 0 then
     return
   end
@@ -435,7 +435,7 @@ function M.log(root, opts)
     M.log(root)
   end, { buffer = buf, desc = icons.label("log", "Registro en vivo") })
   vim.keymap.set("n", "<leader>rp", function()
-    require("config.nvim.project").panel()
+    require("tools.project").panel()
   end, { buffer = buf, desc = icons.label("project", "Estado del proceso") })
   if opened or opts.focus ~= false then
     vim.api.nvim_win_set_cursor(win, { vim.api.nvim_buf_line_count(buf), 0 })
@@ -487,7 +487,7 @@ function M.run(command, cwd, done, opts)
     return false
   end
   local title = table.concat(vim.tbl_map(vim.fn.shellescape, command), " ")
-  opts.language = opts.language or require("config.nvim.project").language()
+  opts.language = opts.language or require("tools.project").language()
   local record = process_log.start(project, command, cwd, opts)
   M.log(project, { focus = false })
   vim.notify("Ejecutando: " .. title)
@@ -612,7 +612,7 @@ function M.run_terminal(command, cwd, opts)
     M.log(project)
   end, { buffer = buf, desc = icons.label("log", "Registro de ejecución") })
   vim.keymap.set("n", "<leader>rp", function()
-    require("config.nvim.project").panel()
+    require("tools.project").panel()
   end, { buffer = buf, desc = icons.label("project", "Estado del proceso") })
   vim.notify("Programa en terminal; Esc Esc vuelve al modo normal y Espacio rx lo detiene")
   vim.cmd.startinsert()

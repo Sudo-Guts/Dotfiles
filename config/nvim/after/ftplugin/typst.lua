@@ -1,4 +1,4 @@
-local typst = require("config.nvim.typst")
+local typst = require("languages.typst")
 
 vim.opt_local.expandtab = true
 vim.opt_local.shiftwidth = 2

@@ -1,6 +1,6 @@
-local gks = require("config.nvim.gks").enabled
+local gks = require("core.gks").enabled
 
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 return {
   "folke/flash.nvim",

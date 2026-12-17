@@ -50,7 +50,7 @@ function M.install()
                 if item.required then
                     failed[#failed + 1] = item.name
                 else
-                    require("config.nvim.health").report("parser:" .. item.name, "No se pudo preparar el parser opcional " .. item.name .. "; la edición básica sigue disponible.")
+                    require("utils.health").report("parser:" .. item.name, "No se pudo preparar el parser opcional " .. item.name .. "; la edición básica sigue disponible.")
                 end
             end
         end

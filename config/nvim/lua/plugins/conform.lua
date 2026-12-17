@@ -1,4 +1,4 @@
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 local manual_hdl = { verilog = true, systemverilog = true }
 
 local function available(buf)
@@ -6,10 +6,10 @@ local function available(buf)
     if use_lsp or vim.iter(formatters):any(function(formatter)
         return formatter.name ~= "guts_case_breaks"
     end) then
-        require("config.nvim.health").issues["format:" .. vim.bo[buf].filetype] = nil
+        require("utils.health").issues["format:" .. vim.bo[buf].filetype] = nil
         return true
     end
-    require("config.nvim.health").report("format:" .. vim.bo[buf].filetype, "No hay un formateador disponible para " .. vim.bo[buf].filetype .. "; se conserva el texto. :ConformInfo muestra el estado.")
+    require("utils.health").report("format:" .. vim.bo[buf].filetype, "No hay un formateador disponible para " .. vim.bo[buf].filetype .. "; se conserva el texto. :ConformInfo muestra el estado.")
     return false
 end
 
@@ -69,10 +69,10 @@ return {
                     end)
                     -- file_list ampliaría --fix a otros archivos; file_rules apunta a rutas originales.
                     if not ok or type(config) ~= "table" or vim.islist(config) or config.file_list ~= nil or config.file_rules ~= nil then
-                        require("config.nvim.health").report("format:vsg-config", "VSG: usa un objeto JSON de reglas sin file_list ni file_rules en " .. path .. "; se conserva el texto.")
+                        require("utils.health").report("format:vsg-config", "VSG: usa un objeto JSON de reglas sin file_list ni file_rules en " .. path .. "; se conserva el texto.")
                         return false
                     end
-                    require("config.nvim.health").issues["format:vsg-config"] = nil
+                    require("utils.health").issues["format:vsg-config"] = nil
                     return true
                 end,
                 args = function(_, ctx)
@@ -99,7 +99,7 @@ return {
             guts_case_breaks = {
                 format = function(_, ctx, lines, callback)
                     local language = vim.bo[ctx.buf].filetype == "cpp" and "cpp" or "c"
-                    callback(nil, require("config.nvim.c_format").case_breaks(lines, language))
+                    callback(nil, require("languages.c_format").case_breaks(lines, language))
                 end,
             },
             ["clang-format"] = {

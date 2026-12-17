@@ -136,6 +136,10 @@ dotfiles_providers_preflight() {
     glibc="$(dotfiles_platform_glibc || true)"
     dotfiles_plan_note INFO "glibc detectada: ${glibc:-desconocida} (getconf)"
     for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
+        if [[ "${DOTFILES_MODULE_INSTALLER[$module]}" == *artifact ]] && ! dotfiles_artifact_contract "$module"; then
+            dotfiles_plan_note BLOQUEO "$module: no se pudo resolver la versión del artefacto fijado."
+            continue
+        fi
         if dotfiles_artifact_contract "$module"; then
             if message="$(dotfiles_artifact_status "$module" 0 2>&1)"; then
                 if [[ "$DOTFILES_PLAN_DETAIL" == 1 ]]; then printf '%s\n' "$message"; fi

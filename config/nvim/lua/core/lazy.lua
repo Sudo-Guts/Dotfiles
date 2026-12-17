@@ -1,4 +1,4 @@
-local health = require("config.nvim.health")
+local health = require("utils.health")
 local lock_path = vim.fn.stdpath("config") .. "/lazy-lock.json"
 local lock = vim.json.decode(table.concat(vim.fn.readfile(lock_path), "\n"))
 local expected = assert(lock["lazy.nvim"], "Falta la versión fijada de Lazy")

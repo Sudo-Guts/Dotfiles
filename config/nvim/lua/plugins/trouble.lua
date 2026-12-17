@@ -1,6 +1,6 @@
-local prefix = require("config.nvim.gks").enabled and "dx" or "x"
+local prefix = require("core.gks").enabled and "dx" or "x"
 
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 return {
   "folke/trouble.nvim",

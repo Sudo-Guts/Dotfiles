@@ -9,7 +9,7 @@ return {
     },
 
     config = function()
-        local lsp = require("config.nvim.lsp")
+        local lsp = require("tools.lsp")
 
         -- Configuración común para todos los servidores.
         lsp.setup()

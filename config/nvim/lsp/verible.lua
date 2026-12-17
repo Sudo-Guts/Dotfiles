@@ -1,5 +1,5 @@
-local hdl = require("config.hdl.verilog")
-local diagnostics = require("config.hdl.verible_diagnostics")
+local hdl = require("languages.hdl.verilog")
+local diagnostics = require("languages.hdl.verible_diagnostics")
 
 return {
   handlers = {

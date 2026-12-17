@@ -1,7 +1,7 @@
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 local map = vim.keymap.set
-local gks = require("config.nvim.gks")
+local gks = require("core.gks")
 
 map({ "n", "i", "v" }, "<C-s>", "<Cmd>write<CR><Esc>", { desc = icons.label("save", "Guardar archivo") })
 
@@ -35,19 +35,19 @@ map("n", "<leader>bd", "<Cmd>bdelete<CR>", { desc = icons.label("close", "Cerrar
 map("n", "<leader>bn", "<Cmd>enew<CR>", { desc = icons.label("file", "Nuevo buffer") })
 
 map("n", "<leader>tt", function()
-  require("config.nvim.tasks").terminal()
+  require("tools.tasks").terminal()
 end, { desc = icons.label("terminal", "Terminal") })
 
 map("t", "<Esc><Esc>", [[<C-\><C-n>]], { desc = "Modo normal en terminal" })
 
 map("n", "gd", function()
-  require("config.nvim.lsp").definition()
+  require("tools.lsp").definition()
 end, { desc = icons.label("definition", "Ir a definición (LSP)") })
 map("n", "<leader>ci", "<Cmd>checkhealth vim.lsp<CR>", { desc = icons.label("diagnostics", "Estado LSP") })
-require("config.nvim.project").setup_keymaps()
+require("tools.project").setup_keymaps()
 
-map("n", "<leader>tw", require("config.nvim.whitespace").toggle, {
+map("n", "<leader>tw", require("core.whitespace").toggle, {
   desc = "Alternar espacios automáticos en esta ventana",
 })
 
-require("config.nvim.clipboard").setup()
+require("core.clipboard").setup()

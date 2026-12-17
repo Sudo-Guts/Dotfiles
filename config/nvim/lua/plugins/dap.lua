@@ -1,4 +1,4 @@
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 return {
   "mfussenegger/nvim-dap",
@@ -147,8 +147,8 @@ return {
       return vim.fn.fnamemodify(name, ":p")
     end
     local function local_profile()
-      local root = require("config.nvim.tasks").cpp_root() or vim.fn.getcwd()
-      local cpp = require("config.nvim.cpp")
+      local root = require("tools.tasks").cpp_root() or vim.fn.getcwd()
+      local cpp = require("languages.cpp")
       local profile = cpp.profile(root)
       assert(
         profile.target == "host",
@@ -219,10 +219,10 @@ return {
         request = "launch",
         program = "${file}",
         cwd = function()
-          return require("config.nvim.python").root()
+          return require("languages.python").root()
         end,
         pythonPath = function()
-          return require("config.nvim.python").interpreter()
+          return require("languages.python").interpreter()
         end,
         console = "integratedTerminal",
         justMyCode = true,

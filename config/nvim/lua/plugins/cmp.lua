@@ -14,7 +14,7 @@ return {
   config = function()
     local cmp, snippets = require("cmp"), require("luasnip")
     require("luasnip.loaders.from_vscode").lazy_load()
-    require("config.nvim.snippets").setup()
+    require("tools.snippets").setup()
     cmp.setup({
       snippet = {
         expand = function(args)

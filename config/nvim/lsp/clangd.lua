@@ -1,4 +1,4 @@
-local toolchains = require("config.nvim.toolchains")
+local toolchains = require("languages.toolchains")
 
 local cmd = {
     "clangd",
@@ -22,7 +22,7 @@ end
 return {
     cmd = cmd,
     root_dir = function(bufnr, on_dir)
-        local root = require("config.nvim.tasks").cpp_root(bufnr) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+        local root = require("tools.tasks").cpp_root(bufnr) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
         if root then
             on_dir(root)
         end

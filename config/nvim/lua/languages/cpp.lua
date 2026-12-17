@@ -1,5 +1,5 @@
 local M = {}
-local tasks = require("config.nvim.tasks")
+local tasks = require("tools.tasks")
 
 M.targets = {
   host = "PC Linux",

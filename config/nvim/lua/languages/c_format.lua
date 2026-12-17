@@ -54,10 +54,10 @@ end
 function M.case_breaks(lines, language)
     local ok, result = pcall(case_breaks, lines, language)
     if not ok then
-        require("config.nvim.health").report("c-format", "No se pudo alinear break con case; se conserva el resultado de clang-format: " .. tostring(result))
+        require("utils.health").report("c-format", "No se pudo alinear break con case; se conserva el resultado de clang-format: " .. tostring(result))
         return lines
     end
-    require("config.nvim.health").issues["c-format"] = nil
+    require("utils.health").issues["c-format"] = nil
     return result
 end
 

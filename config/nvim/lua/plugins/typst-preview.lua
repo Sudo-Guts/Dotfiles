@@ -2,11 +2,11 @@ return {
   "chomosuke/typst-preview.nvim",
   ft = "typst",
   config = function()
-    local typst = require("config.nvim.typst")
+    local typst = require("languages.typst")
     local tinymist = typst.binary("tinymist")
     local websocat = typst.binary("websocat")
     local zen = vim.fn.exepath("zen")
-    local health = require("config.nvim.health")
+    local health = require("utils.health")
     if vim.fn.executable(tinymist) == 0 or vim.fn.executable(websocat) == 0 or zen == "" then
       health.report("typst-preview", "Faltan herramientas de vista previa Typst. Ejecuta dotfiles install.")
     end

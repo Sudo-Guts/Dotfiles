@@ -1,4 +1,4 @@
-local typst = require("config.nvim.typst")
+local typst = require("languages.typst")
 
 return {
   cmd = { typst.binary("tinymist"), "lsp" },

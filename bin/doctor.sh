@@ -44,6 +44,8 @@ if ! (dotfiles_vlsi_release_report); then pending "Contrato de entrega VLSI inva
 for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     if dotfiles_artifact_contract "$module"; then
         if ! (dotfiles_artifact_status "$module" 1); then pending "Artefacto $module: recibo o activadores incompatibles."; fi
+    elif [[ "${DOTFILES_MODULE_INSTALLER[$module]}" == *artifact ]]; then
+        pending "Artefacto $module: contrato de versión inválido."
     fi
     if [[ "$module" == klayout-python ]]; then
         if ! (payload="$(dotfiles_eda_payload klayout-python 0)" && dotfiles_eda_klayout_check "$payload" "$KLAYOUT_PY_VERSION"); then

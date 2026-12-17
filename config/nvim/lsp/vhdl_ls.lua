@@ -5,7 +5,7 @@ return {
   },
 
   root_dir = function(bufnr, on_dir)
-    local hdl = require("config.hdl.vhdl")
+    local hdl = require("languages.hdl.vhdl")
     local root = hdl.root(bufnr) or vim.fs.root(bufnr, { "vhdl_ls.toml", ".git" })
     if root then
       if hdl.root(bufnr) then

@@ -1,8 +1,8 @@
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 local M = {}
-local tasks = require("config.nvim.tasks")
-local cpp = require("config.nvim.cpp")
+local tasks = require("tools.tasks")
+local cpp = require("languages.cpp")
 
 local cpp_filetypes = { "c", "cpp", "objc", "objcpp" }
 local hdl_filetypes = { "verilog", "systemverilog", "vhdl" }
@@ -24,12 +24,12 @@ end
 function M.context(bufnr)
   local root, language = vim.b[bufnr or 0].dotfiles_project, vim.b[bufnr or 0].dotfiles_language
   if root and language then
-    return root, language, language ~= "cpp" and require("config.hdl." .. language) or nil
+    return root, language, language ~= "cpp" and require("languages.hdl." .. language) or nil
   end
   local ft = vim.bo[bufnr or 0].filetype
   if ft == "verilog" or ft == "systemverilog" or ft == "vhdl" then
     local language = ft == "vhdl" and "vhdl" or "verilog"
-    local module = require("config.hdl." .. language)
+    local module = require("languages.hdl." .. language)
     local root = assert(module.root(bufnr), "No se encontró la raíz con RTL/ y SIM/")
     return root, language, module
   end

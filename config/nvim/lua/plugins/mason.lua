@@ -11,7 +11,7 @@ return {
   config = function(_, opts)
     require("mason").setup(opts)
     vim.api.nvim_create_user_command("DotfilesToolsInstall", function()
-      require("config.nvim.tools").install(false)
+      require("tools.tools").install(false)
     end, { desc = "Instalar herramientas de desarrollo faltantes" })
   end,
 }

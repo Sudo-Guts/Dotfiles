@@ -1,4 +1,4 @@
-local icons = require("config.nvim.icons")
+local icons = require("utils.icons")
 
 return {
   "stevearc/oil.nvim",

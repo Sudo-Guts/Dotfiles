@@ -87,11 +87,14 @@ física, que en la distribución configurada emite BackSpace. Los atajos se
 declaran en [GNOME](config/gnome/keybindings/gnome.toml) y
 [Forge](config/gnome/keybindings/forge.toml).
 
-Los atajos GKS de las aplicaciones se activan con el perfil `keybindings`.
-Kitty usa Ctrl+Mayús, Neovim usa Espacio y VS Code usa Ctrl+Mayús+F12 como
-acorde. H/J/K/L enfocan, X/Y dividen y Enter crea una vista. Las
+Kitty, Neovim y VS Code cargan sus atajos GKS desde sus propias
+configuraciones. Kitty usa Ctrl+Mayús, Neovim usa Espacio y VS Code usa
+Ctrl+Mayús+F12 como acorde. H/J/K/L enfocan, X/Y dividen y Enter crea una vista. Las
 configuraciones detalladas están en [Kitty](config/kitty/keybindings.gks.conf)
-y [VS Code](config/vscode/keybindings.json).
+y [VS Code](config/vscode/keybindings.json). `dotfiles link` gestiona el
+archivo de atajos de VS Code con el mismo respaldo C3 usado para sus
+preferencias. En Neovim, `vim.g.dotfiles_gks = false` antes de cargar
+los atajos conserva las asignaciones alternativas.
 
 ## Neovim
 
@@ -136,4 +139,9 @@ histórica se conserva para su rama independiente.
 `bin/` reúne las entradas, `lib/` la lógica compartida, `setup/` los
 contratos de instalación y `config/` las configuraciones activas. Los
 catálogos de artefactos y revisiones documentan los proveedores y pines
-que el instalador verifica.
+que el instalador verifica. El manifiesto de módulos selecciona una
+rutina compartida de APT, C4 o ambas, o un script para las instalaciones
+especializadas. Los manifiestos de enlaces declaran una fila por destino.
+Neovim separa el arranque (`lua/core`), las especificaciones de plugins
+(`lua/plugins`), los lenguajes (`lua/languages`), las herramientas
+(`lua/tools`) y las utilidades (`lua/utils`).

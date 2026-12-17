@@ -244,7 +244,7 @@ dotfiles_links_apply
 
 for module in "${DOTFILES_SELECTED_MODULES[@]}"; do
     log "Instalando/comprobando: $module"
-    bash "$DOTFILES_ROOT/setup/modules/$module.sh"
+    dotfiles_module_install "$module"
 done
 
 if (( change_shell )); then

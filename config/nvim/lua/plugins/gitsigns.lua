@@ -1,4 +1,4 @@
-local prefix = require("config.nvim.gks").enabled and "gh" or "h"
+local prefix = require("core.gks").enabled and "gh" or "h"
 
 return {
   "lewis6991/gitsigns.nvim",

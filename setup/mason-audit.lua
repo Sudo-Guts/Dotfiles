@@ -73,7 +73,7 @@ function M.collect(observe)
     row({ "registry-cache", "github:mason-org/mason-registry", version, data and vim.fn.sha256(data) or "-" }),
     "package\ttarget\texecutable\tprovider\treceipt-version\tobserved-cli\tstatus\tsource-purl\treceipt-registry\tpath",
   }
-  for _, item in ipairs(require("config.nvim.tools").status()) do
+  for _, item in ipairs(require("tools.tools").status()) do
     local receipt = read_json(root .. "/packages/" .. item.name .. "/mason-receipt.json")
     local source = receipt and (receipt.source or receipt.primary_source)
     local purl = type(source) == "table" and source.id or "-"

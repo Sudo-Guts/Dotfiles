@@ -1,5 +1,5 @@
 local M = {}
-local tasks = require("config.nvim.tasks")
+local tasks = require("tools.tasks")
 
 -- Utilidades del editor; cada módulo HDL interpreta y genera su propio lenguaje.
 function M.nodes(node, kinds, recursive)

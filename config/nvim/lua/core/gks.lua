@@ -1,6 +1,6 @@
 local M = {}
 
-M.enabled = vim.fn.filereadable(vim.fn.expand("~/.local/share/guts-desktop/gks/kitty.conf")) == 1
+M.enabled = vim.g.dotfiles_gks ~= false and vim.g.dotfiles_gks ~= 0
 
 local function resize()
     local commands = {

@@ -29,7 +29,6 @@ OPENBAR = "openbar@neuromorph"
 SPACE_BAR = "space-bar@luchrioh"
 ACTIVATION = "org.gnome.shell"
 SCOPES = ("dock", "keybindings")
-KITTY_INCLUDE = b"include ~/.local/share/guts-desktop/gks/kitty.conf"
 
 
 def state_dir():
@@ -186,25 +185,7 @@ def file_plan(scope):
 '''
     if original.count(reset) != 1:
         raise ValueError("El código de Space Bar no coincide con la versión 34 esperada.")
-    repo = PROFILE.parent.parent
-    app = Path.home() / ".local/share/guts-desktop/gks"
-    config = Path(GLib.get_user_config_dir())
-    code = config / "Code/User/keybindings.json"
-    plans = [
-        (space, original.replace(reset, b""), "file"),
-        (app / "kitty.conf", str(repo / "config/kitty/keybindings.gks.conf"), "link"),
-        (code, str(repo / "config/vscode/keybindings.json"), "link"),
-    ]
-    kitty_dir = Path(os.environ.get("KITTY_CONFIG_DIRECTORY", config / "kitty"))
-    kitty = kitty_dir / "kitty.conf"
-    if kitty.exists():
-        kitty = kitty.resolve()
-        content = kitty.read_bytes()
-        if KITTY_INCLUDE not in content.splitlines():
-            plans.append((kitty, content.rstrip(b"\n") + b"\n\n" + KITTY_INCLUDE + b"\n", "file"))
-    else:
-        plans.append((kitty, KITTY_INCLUDE + b"\n", "file"))
-    return plans
+    return [(space, original.replace(reset, b""), "file")]
 
 
 def file_state(path, kind):
@@ -231,6 +212,13 @@ def file_backups(plans):
     return rows
 
 
+def independent_editor_link(row):
+    path = Path(GLib.get_user_config_dir()) / "Code/User/keybindings.json"
+    source = PROFILE.parent.parent / "config/vscode/keybindings.json"
+    return (row["path"] == str(path) and row["type"] == "link" and row["before"] is None
+            and row["original"] is None and row["after"] == str(source))
+
+
 def retired_app_link(row):
     path = Path.home() / ".local/share/guts-desktop/gks/tmux.conf"
     old_source = PROFILE.parent.parent / "config/tmux/keybindings.gks.conf"
@@ -240,6 +228,8 @@ def retired_app_link(row):
 
 def check_files(rows, restoring=False):
     for row in rows:
+        if independent_editor_link(row):
+            continue
         path = Path(row["path"])
         current = file_state(path, row["type"])
         if retired_app_link(row) and current in (None, row["after"]):
@@ -329,6 +319,8 @@ def revert_scope(scope, path, source):
     # Restore dconf first so a conflict leaves all profile files in place.
     restore_values(backup["changes"], path, source)
     for row in backup["files"]:
+        if independent_editor_link(row):
+            continue
         destination = Path(row["path"])
         if file_state(destination, row["type"]) == row["original"]:
             continue

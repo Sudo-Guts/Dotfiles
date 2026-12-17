@@ -5,15 +5,22 @@
 
 # El orden del manifiesto resuelve las dependencias sin un planificador adicional.
 dotfiles_modules_load() {
-    local name kind dependencies commands packages extra dependency
+    local name kind dependencies commands packages installer extra dependency
     DOTFILES_MODULES=()
-    declare -gA DOTFILES_MODULE_KIND=() DOTFILES_MODULE_DEPENDENCIES=() DOTFILES_MODULE_COMMANDS=() DOTFILES_MODULE_PACKAGES=()
-    while IFS='|' read -r name kind dependencies commands packages extra || [[ -n "$name" ]]; do
+    declare -gA DOTFILES_MODULE_KIND=() DOTFILES_MODULE_DEPENDENCIES=() DOTFILES_MODULE_COMMANDS=() DOTFILES_MODULE_PACKAGES=() DOTFILES_MODULE_INSTALLER=()
+    while IFS='|' read -r name kind dependencies commands packages installer extra || [[ -n "$name" ]]; do
         [[ -n "$name" && "$name" != \#* ]] || continue
         [[ "$name" =~ ^[a-z][a-z0-9-]*$ && -z "$extra" && ! ${DOTFILES_MODULE_KIND[$name]+yes} ]] || die "Módulo inválido o duplicado: $name"
         [[ "$kind" == core || "$kind" == optional || "$kind" == gnome || "$kind" == deferred || "$kind" == experimental ]] || die "Selección de módulo inválida: $name"
         [[ "$kind" != optional || "$name" =~ ^[a-z]+$ ]] || die "Nombre opcional inválido: $name"
-        [[ -f "$DOTFILES_ROOT/setup/modules/$name.sh" ]] || die "Falta el instalador del módulo: $name"
+        installer="${installer:-script}"
+        case "$installer" in
+            script)
+                [[ -f "$DOTFILES_ROOT/setup/modules/$name.sh" ]] || die "Falta el instalador del módulo: $name" ;;
+            apt|apt+artifact) [[ -n "$packages" ]] || die "Faltan los paquetes APT del módulo: $name" ;;
+            artifact) [[ -z "$packages" ]] || die "El módulo $name requiere apt+artifact." ;;
+            *) die "Instalador inválido para $name: $installer" ;;
+        esac
         for dependency in $dependencies; do
             [[ ${DOTFILES_MODULE_KIND[$dependency]+yes} ]] || die "Dependencia desconocida o fuera de orden: $name necesita $dependency"
         done
@@ -22,6 +29,7 @@ dotfiles_modules_load() {
         DOTFILES_MODULE_DEPENDENCIES[$name]="$dependencies"
         DOTFILES_MODULE_COMMANDS[$name]="$commands"
         DOTFILES_MODULE_PACKAGES[$name]="$packages"
+        DOTFILES_MODULE_INSTALLER[$name]="$installer"
     done < "$DOTFILES_ROOT/setup/modules.conf"
     (( ${#DOTFILES_MODULES[@]} > 0 )) || die "El manifiesto de módulos está vacío."
 }
@@ -62,6 +70,17 @@ dotfiles_modules_request() {
         printf -v "DOTFILES_WITH_${module^^}" '%s' 1
     done
     dotfiles_modules_select
+}
+
+dotfiles_module_install() {
+    local module="$1"
+    case "${DOTFILES_MODULE_INSTALLER[$module]:-}" in
+        script) bash "$DOTFILES_ROOT/setup/modules/$module.sh" ;;
+        apt) dotfiles_packages_install_module "$module" ;;
+        artifact) dotfiles_artifact_install "$module" ;;
+        apt+artifact) dotfiles_packages_install_module "$module" && dotfiles_artifact_install "$module" ;;
+        *) die "No hay instalador para $module." ;;
+    esac
 }
 
 dotfiles_modules_load

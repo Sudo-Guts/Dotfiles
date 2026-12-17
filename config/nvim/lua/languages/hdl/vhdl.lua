@@ -1,6 +1,6 @@
 local M = {}
-local tasks = require("config.nvim.tasks")
-local tb = require("config.nvim.testbench")
+local tasks = require("tools.tasks")
+local tb = require("languages.testbench")
 local header = "# Generado por GUTS; Espacio rg actualiza esta lista."
 local extensions = { vhd = true, vhdl = true }
 local defaults = {

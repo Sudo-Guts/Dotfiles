@@ -14,7 +14,7 @@
 #
 # Las herramientas administradas por Mason se definen en:
 #
-#   config/nvim/lua/config/nvim/tools.lua
+#   config/nvim/lua/tools/tools.lua
 #
 # ============================================================
 
@@ -61,14 +61,7 @@ TREE_SITTER_MIN_VERSION="0.26.1"
 
 NERD_FONT_VERSION="${NERD_FONT_VERSION:-v3.4.0}"
 
-# D2: artefactos del entorno de desarrollo, versiones iniciales.
-VSCODE_VERSION="1.148.0"
-ZEN_VERSION="1.24.3-b" # etiqueta upstream 1.24.3b
-
-# N4: Typst, Tinymist con Typstyle integrado y transporte de la vista previa.
-TYPST_VERSION="0.15.1"
-TINYMIST_VERSION="0.15.14"
-WEBSOCAT_VERSION="1.14.2"
+# VS Code, Zen, Typst, Tinymist y Websocat se fijan en artifacts.conf.
 
 # V1-V3: un unico bundle para herramientas EDA aisladas.
 OSS_CAD_VERSION="2026.11.29"

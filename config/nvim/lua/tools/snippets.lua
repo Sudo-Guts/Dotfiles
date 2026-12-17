@@ -6,7 +6,7 @@ function M.setup()
     local function hdl_snippets()
         if not configured then
             configured = true
-            require("config.hdl.verilog").setup_snippets()
+            require("languages.hdl.verilog").setup_snippets()
         end
     end
     vim.api.nvim_create_autocmd("FileType", {
