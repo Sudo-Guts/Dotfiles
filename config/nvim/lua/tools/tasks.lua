@@ -1,7 +1,6 @@
 local M = {}
 local process_log = require("tools.process")
 local icons = require("utils.icons")
-local terminal_buf
 local jobs = {}
 local stopping, restarts = {}, {}
 
@@ -456,23 +455,6 @@ end
 
 function M.is_running(root)
   return jobs[vim.fs.normalize(root or M.root())] ~= nil
-end
-
-function M.terminal()
-  if terminal_buf and vim.api.nvim_buf_is_valid(terminal_buf) then
-    local win = vim.fn.bufwinid(terminal_buf)
-    if win ~= -1 then
-      vim.api.nvim_win_close(win, false)
-      return
-    end
-    open_output(terminal_buf, true)
-  else
-    local cwd = M.root()
-    terminal_buf = vim.api.nvim_create_buf(true, false)
-    open_output(terminal_buf, true)
-    vim.fn.jobstart(vim.o.shell, { term = true, cwd = cwd })
-  end
-  vim.cmd.startinsert()
 end
 
 function M.run(command, cwd, done, opts)

@@ -18,3 +18,9 @@
 ] @block.outer
 
 (subprogram_definition (sequential_block) @function.inner) @function.outer
+
+[
+  (for_generate_statement)
+  (if_generate_statement)
+  (case_generate_statement)
+] @block.outer

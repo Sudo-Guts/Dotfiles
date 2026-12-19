@@ -12,3 +12,14 @@
   (initial_construct)
   (final_construct)
 ] @block.outer
+
+[
+  (function_declaration)
+  (task_declaration)
+] @function.outer
+
+[
+  (generate_region)
+  (loop_generate_construct)
+  (conditional_generate_construct)
+] @block.outer

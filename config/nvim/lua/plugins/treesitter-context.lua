@@ -4,8 +4,8 @@ return {
   "nvim-treesitter/nvim-treesitter-context",
   ft = filetypes,
   cmd = "TSContextToggle",
-  keys = { { "<leader>tc", "<Cmd>TSContextToggle<CR>", desc = "Alternar contexto estructural" } },
   opts = {
+    enable = true,
     max_lines = 3,
     mode = "cursor",
     on_attach = function(buf)

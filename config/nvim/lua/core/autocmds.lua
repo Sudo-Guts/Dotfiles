@@ -54,5 +54,3 @@ if vim.env.TERM == "xterm-kitty" then
     vim.api.nvim_ui_send("\27[=1u")
   end)
 end
-
-require("core.whitespace").setup()

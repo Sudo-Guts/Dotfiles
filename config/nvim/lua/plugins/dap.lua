@@ -1,46 +1,31 @@
 local icons = require("utils.icons")
 
+local filetypes = { "c", "cpp", "objc", "objcpp", "asm", "python" }
+local controls = {
+  { "<F5>", "continue", "debug", "Iniciar / continuar depuración" },
+  { "<F9>", "toggle_breakpoint", "breakpoint", "Punto de interrupción" },
+  { "<F10>", "step_over", "step_over", "Siguiente línea" },
+  { "<F11>", "step_into", "step_into", "Entrar a función" },
+  { "<F12>", "step_out", "step_out", "Salir de función" },
+}
+
 return {
   "mfussenegger/nvim-dap",
   cmd = { "DapContinue", "DapToggleBreakpoint" },
   dependencies = { "rcarriga/nvim-dap-ui", "nvim-neotest/nvim-nio", "mason-org/mason.nvim" },
+  init = function()
+    for _, control in ipairs(controls) do
+      local lhs, action, icon, description = unpack(control)
+      vim.keymap.set("n", lhs, function()
+        local dap = package.loaded.dap
+        if vim.tbl_contains(filetypes, vim.bo.filetype) or (dap and dap.session()) then
+          require("dap")[action]()
+        end
+      end, { desc = icons.label(icon, description) })
+    end
+  end,
   keys = (function()
     local keys = {
-      {
-        "<F5>",
-        function()
-          require("dap").continue()
-        end,
-        desc = icons.label("debug", "Iniciar / continuar depuración"),
-      },
-      {
-        "<F9>",
-        function()
-          require("dap").toggle_breakpoint()
-        end,
-        desc = icons.label("breakpoint", "Punto de interrupción"),
-      },
-      {
-        "<F10>",
-        function()
-          require("dap").step_over()
-        end,
-        desc = icons.label("step_over", "Siguiente línea"),
-      },
-      {
-        "<F11>",
-        function()
-          require("dap").step_into()
-        end,
-        desc = icons.label("step_into", "Entrar a función"),
-      },
-      {
-        "<F12>",
-        function()
-          require("dap").step_out()
-        end,
-        desc = icons.label("step_out", "Salir de función"),
-      },
       {
         "<leader>db",
         function()
@@ -93,12 +78,15 @@ return {
       },
     }
     for _, key in ipairs(keys) do
-      key.ft = { "c", "cpp", "objc", "objcpp", "asm", "python" }
+      key.ft = filetypes
     end
     vim.api.nvim_create_autocmd("FileType", {
       group = vim.api.nvim_create_augroup("GutsDebugKeys", { clear = true }),
       callback = function(event)
-        if not vim.tbl_contains(keys[1].ft, vim.bo[event.buf].filetype) then
+        if vim.tbl_contains(filetypes, vim.bo[event.buf].filetype) then
+          vim.b[event.buf].guts_debug_keys = true
+        elseif vim.b[event.buf].guts_debug_keys then
+          vim.b[event.buf].guts_debug_keys = nil
           for _, key in ipairs(keys) do
             pcall(vim.keymap.del, key.mode or "n", key[1], { buffer = event.buf })
           end

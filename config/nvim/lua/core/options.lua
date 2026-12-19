@@ -1,6 +1,7 @@
 local opt = vim.opt
 opt.number = true
 opt.relativenumber = true
+opt.list = false
 opt.listchars = { tab = "│ ", space = "~", trail = "•", nbsp = "␣" }
 opt.termguicolors = true
 opt.title = true

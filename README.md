@@ -105,10 +105,44 @@ los parsers obligatorios. `dotfiles doctor` comprueba el perfil.
 Los operadores HDL se mantienen en ASCII. Verible distingue los
 diagnósticos de Verilog y SystemVerilog y GHDL y GTKWave siguen disponibles.
 En Wayland, `y` y `yy` copian al sistema, `p` y `P` pegan del sistema y
-los registros explícitos conservan su comportamiento. Espacio t w
-alterna la visualización de espacios de la ventana.
+los registros explícitos conservan su comportamiento. La sangría
+predeterminada es de dos espacios. Las reglas del lenguaje y EditorConfig
+pueden sobrescribirla. Los espacios quedan ocultos al inicio. `:set list!`
+los alterna en la ventana actual. Tree-sitter Context está habilitado en
+los buffers compatibles y admite `:TSContextToggle`.
 
-En un buffer Typst, Espacio t p alterna la vista previa local en Zen,
+| Atajos | Acción |
+| --- | --- |
+| Espacio h / j / k / l | Enfocar izquierda / abajo / arriba / derecha |
+| Espacio x / y | División vertical / horizontal |
+| Espacio Enter | Abrir otra vista del mismo buffer a la derecha y enfocarla |
+| Espacio Supr | Cerrar la ventana activa sin forzar el cierre |
+| Espacio w | Redimensionar con h / j / k / l, Esc sale del modo |
+| Espacio bn / bd / fb | Crear, cerrar y buscar buffers |
+| Espacio coma / punto | Buffer anterior / siguiente |
+| `[m` / `]m` | Unidad o función anterior / siguiente |
+| `[b` / `]b` | Bloque anterior / siguiente |
+| Espacio cdx / cdb / cdq / cdl | Trouble para proyecto, buffer, quickfix y lista local |
+| Espacio cm | Alternar el renderizado de Markdown |
+| Espacio sr / ss / sl / sd | Restaurar proyecto, seleccionar sesión, restaurar la última o detener el guardado |
+
+Ctrl+S guarda y `:terminal` abre la terminal nativa. Usa la tecla que Neovim
+identifica como `<Del>` para cerrar ventanas. `:bdelete` puede cerrar las
+vistas del buffer eliminado. Persistence guarda el diseño y los archivos de
+la sesión, según las opciones de Neovim. Los procesos en ejecución se
+gestionan por separado.
+
+Las consultas HDL permiten navegar por módulos, entidades, arquitecturas,
+funciones, tareas, bloques procedurales y `generate` reconocidos por el
+parser. Los movimientos dependen de las capturas de cada gramática. Fuera
+de los lenguajes configurados se conservan los movimientos nativos.
+
+Which-key muestra **Depurar** en C, C++, Objective-C, Objective-C++,
+ensamblador y Python. F5, F9, F10, F11 y F12 conservan las acciones de DAP.
+Durante una sesión activa esas teclas siguen disponibles desde otro buffer.
+`:DapTerminate` permite terminar la sesión desde cualquier buffer.
+
+El grupo **Typst** aparece en buffers Typst. Espacio t p alterna la vista previa local en Zen,
 Espacio t b guarda y compila el PDF y Espacio t s detiene la vista previa.
 Espacio c f formatea mediante el Typstyle integrado en Tinymist.
 LuaSnip ofrece `tyeq`, `tytable` y `tycode`. El compilador CLI, Tinymist

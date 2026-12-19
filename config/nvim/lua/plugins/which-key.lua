@@ -26,14 +26,13 @@ return {
             or icons.label("project", "Proceso")
         end,
       },
-      { require("core.gks").enabled and "<leader>dx" or "<leader>x", group = icons.label("diagnostics", "Diagnósticos") },
+      { "<leader>cd", group = icons.label("diagnostics", "Diagnósticos") },
       { "<leader>b", group = icons.label("buffers", "Buffers") },
       { "<leader>d", group = icons.label("debug", "Depurar") },
       { require("core.gks").enabled and "<leader>gh" or "<leader>h", group = icons.label("edit", "Cambios") },
       { "<leader>s", group = icons.label("save", "Sesiones") },
-      { "<leader>n", group = "Estructura" },
       { "gz", group = "Delimitadores", mode = { "n", "x" } },
-      { "<leader>t", group = icons.label("terminal", "Terminal / vista") },
+      { "<leader>t", group = icons.label("file", "Typst") },
     },
   },
 }

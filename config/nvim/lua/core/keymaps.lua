@@ -5,13 +5,8 @@ local gks = require("core.gks")
 
 map({ "n", "i", "v" }, "<C-s>", "<Cmd>write<CR><Esc>", { desc = icons.label("save", "Guardar archivo") })
 
-if gks.enabled then
-  gks.setup()
-else
-  map("n", "<leader>w", "<Cmd>write<CR>", { desc = icons.label("save", "Guardar") })
-end
+gks.setup()
 
-map("n", "<leader>q", "<Cmd>confirm quit<CR>", { desc = icons.label("close", "Cerrar ventana") })
 map("n", "<Esc>", "<Cmd>nohlsearch<CR>", { desc = icons.label("format", "Limpiar búsqueda") })
 map("n", "<C-a>", "ggVG", { desc = icons.label("select_all", "Seleccionar todo") })
 map("n", "<C-z>", "u", { desc = icons.label("undo", "Deshacer") })
@@ -34,10 +29,6 @@ end
 map("n", "<leader>bd", "<Cmd>bdelete<CR>", { desc = icons.label("close", "Cerrar buffer") })
 map("n", "<leader>bn", "<Cmd>enew<CR>", { desc = icons.label("file", "Nuevo buffer") })
 
-map("n", "<leader>tt", function()
-  require("tools.tasks").terminal()
-end, { desc = icons.label("terminal", "Terminal") })
-
 map("t", "<Esc><Esc>", [[<C-\><C-n>]], { desc = "Modo normal en terminal" })
 
 map("n", "gd", function()
@@ -45,9 +36,5 @@ map("n", "gd", function()
 end, { desc = icons.label("definition", "Ir a definición (LSP)") })
 map("n", "<leader>ci", "<Cmd>checkhealth vim.lsp<CR>", { desc = icons.label("diagnostics", "Estado LSP") })
 require("tools.project").setup_keymaps()
-
-map("n", "<leader>tw", require("core.whitespace").toggle, {
-  desc = "Alternar espacios automáticos en esta ventana",
-})
 
 require("core.clipboard").setup()
