@@ -41,6 +41,12 @@ dotfiles_manifest_artifact treesitter-cli artifact-treesitter-cli-bin "$HOME/.lo
 dotfiles_manifest_artifact treesitter-cli artifact-treesitter-cli-active "$DOTFILES_ARTIFACT_ROOT/treesitter-cli/active" ''
 dotfiles_manifest_artifact fonts artifact-fonts-dir "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaNerdFont" .
 dotfiles_manifest_artifact fonts artifact-fonts-active "$DOTFILES_ARTIFACT_ROOT/fonts/active" ''
+dotfiles_manifest_artifact iosevka artifact-iosevka-dir "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/Iosevka" .
+dotfiles_manifest_artifact iosevka artifact-iosevka-active "$DOTFILES_ARTIFACT_ROOT/iosevka/active" ''
+dotfiles_manifest_artifact iosevka-aile artifact-iosevka-aile-dir "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaAile" .
+dotfiles_manifest_artifact iosevka-aile artifact-iosevka-aile-active "$DOTFILES_ARTIFACT_ROOT/iosevka-aile/active" ''
+dotfiles_manifest_artifact iosevka-etoile artifact-iosevka-etoile-dir "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/IosevkaEtoile" .
+dotfiles_manifest_artifact iosevka-etoile artifact-iosevka-etoile-active "$DOTFILES_ARTIFACT_ROOT/iosevka-etoile/active" ''
 dotfiles_manifest_artifact vscode artifact-vscode-bin "$HOME/.local/bin/code" bin/code
 dotfiles_manifest_artifact vscode artifact-vscode-desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/guts-vscode.desktop" guts-vscode.desktop
 dotfiles_manifest_artifact vscode artifact-vscode-active "$DOTFILES_ARTIFACT_ROOT/vscode/active" ''

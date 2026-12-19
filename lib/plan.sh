@@ -147,6 +147,16 @@ dotfiles_providers_preflight() {
                 dotfiles_plan_note BLOQUEO "$module: $message"
             fi
         fi
+        if [[ -n "$ART_FONT_FAMILY" ]]; then
+            if dotfiles_font_matches "$ART_FONT_FAMILY"; then
+                dotfiles_plan_note OK "$ART_FONT_FAMILY disponible en Fontconfig."
+            elif dotfiles_artifact_catalog "$module" "$DOTFILES_PLATFORM_ARCH"; then
+                dotfiles_plan_note INFO "$module: $ART_URL; SHA-256 $ART_SHA; $ART_SIZE bytes."
+                dotfiles_plan_validate dotfiles_artifact_paths_preflight "$module" 1 || true
+            else
+                dotfiles_plan_note BLOQUEO "$module: sin artefacto tipográfico compatible."
+            fi
+        fi
         if dotfiles_artifact_contract "$module" && [[ "$ART_MANAGED_ONLY" == 1 ]]; then
             if dotfiles_artifact_catalog "$module" "$DOTFILES_PLATFORM_ARCH"; then
                 dotfiles_plan_note INFO "$module: $ART_URL; SHA-256 $ART_SHA; $ART_SIZE bytes; proveedor aislado."

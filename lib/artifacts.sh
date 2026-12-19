@@ -17,8 +17,28 @@ dotfiles_artifact_fixed_version() {
     printf '%s\n' "$selected"
 }
 
+dotfiles_font_matches() {
+    local family="$1" format='%{family[0]}|%{style[0]}\n'
+    shift
+    if (( $# )); then
+        LC_ALL=C fc-scan --format "$format" "$@"
+    else
+        LC_ALL=C fc-list --format "$format"
+    fi | awk -F '|' -v family="$family" '
+        $1 == family { styles[$2] = 1 }
+        END { exit !(styles["Regular"] && styles["Bold"] && styles["Italic"]) }
+    '
+}
+
+dotfiles_font_refresh() {
+    local family="$1"
+    fc-cache && dotfiles_font_matches "$family" ||
+        die "Fontconfig no reconoce los estilos instalados de $family."
+}
+
 dotfiles_artifact_contract() {
     ART_MANAGED_ONLY=0
+    ART_FONT_FAMILY=""
     case "$1" in
         klayout-python) ART_VERSION="$KLAYOUT_PY_VERSION"; ART_MIN="$KLAYOUT_PY_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
         orfs) ART_VERSION="$ORFS_VERSION"; ART_MIN="$ORFS_VERSION"; ART_CMD=""; ART_EXEC=""; ART_MANAGED_ONLY=1 ;;
@@ -35,6 +55,14 @@ dotfiles_artifact_contract() {
             case "$1" in
                 vscode) ART_CMD=code; ART_EXEC=code ;;
                 typst|tinymist|websocat) ART_MANAGED_ONLY=1 ;;
+            esac ;;
+        iosevka|iosevka-aile|iosevka-etoile)
+            ART_VERSION="$(dotfiles_artifact_fixed_version "$1")" || return 1
+            ART_MIN="$ART_VERSION"; ART_CMD=""
+            case "$1" in
+                iosevka) ART_FONT_FAMILY=Iosevka; ART_EXEC=Iosevka.ttc ;;
+                iosevka-aile) ART_FONT_FAMILY="Iosevka Aile"; ART_EXEC=IosevkaAile.ttc ;;
+                iosevka-etoile) ART_FONT_FAMILY="Iosevka Etoile"; ART_EXEC=IosevkaEtoile.ttc ;;
             esac ;;
         fonts) ART_VERSION="$NERD_FONT_VERSION"; ART_MIN="$NERD_FONT_VERSION"; ART_CMD=""; ART_EXEC="" ;;
         *) return 1 ;;
@@ -229,7 +257,13 @@ dotfiles_artifact_active() {
     local arch
     arch="$(uname -m)"
     if [[ "$arch" == arm64 ]]; then arch=aarch64; fi
-    [[ "$RECEIPT_ARCH" == "$arch" || ( ( "$module" == fonts || "$module" == pdk-gf180 || "$module" == pdk-sky130 || "$module" == orfs ) && "$RECEIPT_ARCH" == any ) ]] || die "Payload active de otra arquitectura."
+    if [[ "$RECEIPT_ARCH" != "$arch" ]]; then
+        [[ "$RECEIPT_ARCH" == any ]] || die "Payload active de otra arquitectura."
+        case "$module" in
+            fonts|iosevka|iosevka-aile|iosevka-etoile|pdk-gf180|pdk-sky130|orfs) ;;
+            *) die "Payload active de otra arquitectura." ;;
+        esac
+    fi
     ART_INSTALLED="$target"
 }
 
@@ -238,6 +272,10 @@ dotfiles_artifact_status() {
     dotfiles_artifact_paths_preflight "$module" 0
     dotfiles_artifact_active "$module" "$verify"
     if [[ "$verify" == 1 ]]; then
+        dotfiles_artifact_contract "$module"
+        if [[ -n "$ART_FONT_FAMILY" ]]; then
+            dotfiles_font_matches "$ART_FONT_FAMILY" || die "Falta la familia $ART_FONT_FAMILY (Regular, Bold e Italic)."
+        fi
         case "$module" in
             typst|tinymist|websocat)
                 dotfiles_artifact_contract "$module"
@@ -326,6 +364,12 @@ dotfiles_artifact_payload_check() {
         dotfiles_eda_oss_check "$payload" "$expected" || die "Contenido OSS CAD incompatible."
         return 0
     fi
+    if [[ -n "$ART_FONT_FAMILY" ]]; then
+        [[ -f "$payload/$ART_EXEC" && ! -L "$payload/$ART_EXEC" ]] &&
+            dotfiles_font_matches "$ART_FONT_FAMILY" "$payload/$ART_EXEC" ||
+            die "El artefacto no contiene los estilos esperados de $ART_FONT_FAMILY."
+        return 0
+    fi
     if [[ "$module" == fonts ]]; then
         [[ -n "$(find "$payload" -type f \( -name '*.ttf' -o -name '*.otf' \) -print -quit)" ]] ||
             die "El artefacto no contiene fuentes."
@@ -399,6 +443,9 @@ dotfiles_artifact_install() (
             fi
             dotfiles_artifact_payload_check "$module" "$ART_INSTALLED/payload" "$current" "$RECEIPT_ARCH"
             dotfiles_artifact_activate "$module" "$ART_INSTALLED"
+            if [[ -n "$ART_FONT_FAMILY" ]] && ! dotfiles_font_matches "$ART_FONT_FAMILY"; then
+                dotfiles_font_refresh "$ART_FONT_FAMILY"
+            fi
             log "$module $current verificado localmente; se conserva el payload C4."
             exit 0
         fi
@@ -408,6 +455,11 @@ dotfiles_artifact_install() (
             if [[ -d "$external" && ! -L "$external" && -f "$external/.version" && ! -L "$external/.version" &&
                   -n "$(find "$external" -type f \( -name '*.ttf' -o -name '*.otf' \) -print -quit)" ]]; then
                 current="$(cat "$external/.version")"
+            fi
+        elif [[ -n "$ART_FONT_FAMILY" ]]; then
+            if dotfiles_font_matches "$ART_FONT_FAMILY"; then
+                log "$ART_FONT_FAMILY externa disponible (Regular, Bold e Italic); se conserva sin adoptar sus archivos."
+                exit 0
             fi
         else
             external="$(type -P "$ART_CMD" || true)"
@@ -488,10 +540,13 @@ dotfiles_artifact_install() (
         stage=""
         dotfiles_artifact_receipt "$container"
     fi
-    if [[ "$module" == fonts ]]; then
+    if [[ "$module" == fonts || -n "$ART_FONT_FAMILY" ]]; then
         require_command fc-cache
         fc-cache -f "$container/payload" || die "No se pudo preparar la cache; referencia anterior intacta."
     fi
     dotfiles_artifact_activate "$module" "$container"
+    if [[ -n "$ART_FONT_FAMILY" ]]; then
+        dotfiles_font_refresh "$ART_FONT_FAMILY"
+    fi
     log "$module $ART_VERSION instalado (SHA-256 $ART_SHA)."
 )

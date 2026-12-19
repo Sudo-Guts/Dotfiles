@@ -148,6 +148,20 @@ Espacio c f formatea mediante el Typstyle integrado en Tinymist.
 LuaSnip ofrece `tyeq`, `tytable` y `tycode`. El compilador CLI, Tinymist
 y Websocat se gestionan mediante C4.
 
+Core incorpora Iosevka, Iosevka Aile e Iosevka Etoile 34.9.2 en
+colecciones TTC oficiales verificadas mediante C4. Fontconfig las descubre
+en `${XDG_DATA_HOME:-$HOME/.local/share}/fonts`. La instalación conserva
+las familias externas que ya ofrecen los estilos necesarios y la fuente
+Nerd Font del editor y de la terminal. Para aplicar las familias a un
+documento personal:
+
+```typst
+#set text(font: "Iosevka Aile")
+#show raw: set text(font: "Iosevka")
+```
+
+Iosevka Etoile queda disponible como alternativa.
+
 ## EDA y proyectos ASIC
 
 `dotfiles eda` ejecuta herramientas del proveedor aislado. Copia
